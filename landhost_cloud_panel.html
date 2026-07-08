@@ -1,0 +1,3044 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LandHost — Бесплатный облачный хостинг Minecraft нового поколения</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        poppins: ['Poppins', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        landGreen: '#10b981',
+                        landGreenDark: '#047857',
+                        landDarkBg: '#020617',
+                        landDarkCard: '#0f172a',
+                        landDarkBorder: '#1e293b',
+                        landEmerald: '#10b981',
+                        landRed: '#f43f5e'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        /* Кастомный геймерский скроллбар */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 6px;
+            border: 2px solid #020617;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+
+        /* 3D эффект переворота банковской карты */
+        .card-container {
+            perspective: 1000px;
+        }
+        .card-inner {
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .card-inner.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); opacity: 0.8; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 14px 6px rgba(16, 185, 129, 0.4); }
+        }
+        .pulse-online {
+            animation: pulse-glow 2s infinite;
+        }
+        
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(2deg); }
+        }
+        .land-island-float {
+            animation: float-slow 5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative">
+
+    <!-- Фоновые неоновые ауры -->
+    <div class="absolute top-[-10%] right-[-10%] w-[45vw] h-[45vw] rounded-full bg-emerald-500/10 blur-3xl pointer-events-none z-0"></div>
+    <div class="absolute bottom-[-10%] left-[-10%] w-[40vw] h-[40vw] rounded-full bg-teal-500/5 blur-3xl pointer-events-none z-0"></div>
+
+    <!-- Система всплывающих уведомлений (Toasts) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- Кастомное Модальное Окно Подтверждения -->
+    <div id="custom-confirm-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-md w-full mx-4 shadow-2xl transform scale-95 transition-transform duration-300">
+            <div class="flex items-center gap-3 text-emerald-450 mb-4">
+                <i data-lucide="alert-triangle" class="w-8 h-8"></i>
+                <h3 class="text-lg font-bold text-white">Требуется подтверждение</h3>
+            </div>
+            <p id="confirm-modal-text" class="text-sm text-slate-300 mb-6">Вы уверены, что хотите выполнить это действие?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition">Отмена</button>
+                <button id="confirm-submit-btn" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs font-semibold transition">Подтвердить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Навигационная панель -->
+    <header class="bg-slate-950/80 backdrop-blur-md border-b border-slate-900 px-6 py-4 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="goToDashboard()">
+                <!-- LandHost floating block logo -->
+                <div class="w-12 h-12 bg-emerald-950/40 flex items-center justify-center border border-emerald-500/30 rounded-2xl relative overflow-hidden p-1.5 land-island-float">
+                    <svg viewBox="0 0 100 100" class="w-full h-full animate-pulse" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Isometric Grass Block Representation -->
+                        <!-- Top Surface -->
+                        <path d="M50 15 L85 32 L50 49 L15 32 Z" fill="#10b981"/>
+                        <!-- Side Right -->
+                        <path d="M50 49 L85 32 L85 68 L50 85 Z" fill="#047857"/>
+                        <!-- Side Left -->
+                        <path d="M15 32 L50 49 L50 85 L15 68 Z" fill="#065f46"/>
+                        <!-- Grid Details -->
+                        <path d="M50 15 L50 49" stroke="#047857" stroke-width="2"/>
+                        <path d="M15 32 L50 32 L85 32" stroke="#34d399" stroke-width="1.5" opacity="0.6"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-poppins font-black text-2xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-200 to-teal-500">LANDHOST</span>
+                    <span class="text-[10px] block text-emerald-400 tracking-widest font-bold -mt-1 uppercase">Твой прочный фундамент! v3.0</span>
+                </div>
+            </div>
+
+            <!-- Имя текущего пользователя в шапке -->
+            <div id="user-nav-status" class="hidden items-center space-x-3">
+                <div class="flex items-center space-x-2 bg-slate-900 px-4 py-2 rounded-xl border border-slate-800">
+                    <div class="w-6 h-6 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
+                        <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    </div>
+                    <span id="nav-username" class="text-sm font-semibold text-slate-200 font-mono">Explorer</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 flex flex-col justify-center relative z-10">
+
+        <!-- 1. ФОРМА АВТОРИЗАЦИИ / РЕГИСТРАЦИИ -->
+        <section id="auth-section" class="max-w-md w-full mx-auto my-12 bg-slate-950 p-8 rounded-2xl border border-slate-900 shadow-2xl transition-all duration-300 relative z-10">
+            <div class="text-center mb-8">
+                <div class="inline-flex bg-emerald-500/10 p-3 rounded-full mb-3 text-emerald-400 border border-emerald-500/20">
+                    <i data-lucide="compass" class="w-8 h-8 animate-spin" style="animation-duration: 10s;"></i>
+                </div>
+                <h2 id="auth-title" class="text-3xl font-poppins font-bold text-white mb-2">Начать покорение</h2>
+                <p id="auth-subtitle" class="text-slate-400 text-sm">Получите доступ к монолитному майнкрафт хостингу!</p>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuth(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Логин</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500"></i>
+                            <input id="auth-username" type="text" required class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 pl-11 pr-4 text-slate-200 focus:outline-none focus:border-emerald-500 transition duration-200" placeholder="Админ вашего мира">
+                        </div>
+                    </div>
+                    <div id="email-field-container">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Email</label>
+                        <div class="relative">
+                            <i data-lucide="mail" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500"></i>
+                            <input id="auth-email" type="email" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 pl-11 pr-4 text-slate-200 focus:outline-none focus:border-emerald-500 transition duration-200" placeholder="explorer@landhost.land">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Пароль</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500"></i>
+                            <input id="auth-password" type="password" required class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 pl-11 pr-4 text-slate-200 focus:outline-none focus:border-emerald-500 transition duration-200" placeholder="••••••••">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="w-full mt-6 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-slate-950 font-bold py-3.5 px-4 rounded-xl shadow-lg active:scale-[0.98] transition duration-200 flex items-center justify-center gap-2">
+                    <span class="text-slate-950 font-extrabold">Создать аккаунт</span>
+                    <i data-lucide="arrow-right" class="w-5 h-5 text-slate-950"></i>
+                </button>
+            </form>
+
+            <div class="text-center mt-6">
+                <button onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-xs font-semibold text-emerald-400 hover:text-emerald-350 hover:underline transition">Уже исследуете? Войти</button>
+            </div>
+        </section>
+
+        <!-- 2. ГЛАВНЫЙ ДАШБОРД (СПИСОК СЕРВЕРОВ) -->
+        <section id="dashboard-section" class="hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-950 p-6 rounded-2xl border border-slate-900">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-poppins font-extrabold text-white">Мои Миры</h1>
+                    <p class="text-slate-400 text-sm">Управляйте своими инстансами Minecraft, резервными слоями и файлами конфигурации.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="goToSupport()" class="bg-slate-900 hover:bg-slate-850 text-slate-355 border border-slate-800 py-3 px-6 rounded-xl flex items-center gap-2 shadow-lg transition duration-200 active:scale-[0.98]">
+                        <i data-lucide="message-square" class="w-5 h-5 text-emerald-500"></i>
+                        <span>Чат техподдержки Gemini</span>
+                    </button>
+                    <button id="admin-panel-btn-nav" onclick="goToAdminPanel()" class="hidden bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-xl flex items-center gap-2 shadow-lg transition duration-200 active:scale-[0.98]">
+                        <i data-lucide="shield" class="w-5 h-5"></i>
+                        <span>Слежка (NewFalse)</span>
+                    </button>
+                    <button onclick="goToTariffs()" class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-slate-950 font-bold py-3 px-6 rounded-xl flex items-center gap-2 shadow-lg transition duration-200 active:scale-[0.98]">
+                        <i data-lucide="plus" class="w-5 h-5 text-slate-950"></i>
+                        <span class="text-slate-950 font-extrabold">Развернуть Сервер</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Список созданных серверов -->
+            <div id="servers-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Сюда динамически добавляются сервера -->
+            </div>
+
+            <!-- Состояние "Нет серверов" -->
+            <div id="no-servers-state" class="hidden flex flex-col items-center justify-center py-20 bg-slate-950/50 rounded-2xl border border-dashed border-slate-900 text-center">
+                <div class="bg-slate-900 p-5 rounded-full mb-4 text-slate-500">
+                    <i data-lucide="mountain" class="w-12 h-12"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-300">Ваши владения пока пустуют</h3>
+                <p class="text-slate-550 text-sm max-w-sm mt-1">Выберите прочный фундамент и запустите свой первый инстанс Minecraft за считанные секунды.</p>
+                <button onclick="goToTariffs()" class="mt-6 text-sm font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-5 py-2.5 rounded-xl text-emerald-400 transition duration-200">
+                    Посмотреть пласты тарифов
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. ВЫБОР ТАРИФА -->
+        <section id="tariffs-section" class="hidden space-y-6">
+            <div class="flex items-center gap-4">
+                <button onclick="goToDashboard()" class="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 transition">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h1 class="text-2xl font-poppins font-black text-white">Выберите слой грунта</h1>
+                    <p class="text-slate-400 text-xs">Все тарифы имеют выделенный домен в зоне mc.[название].land</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Тариф: ЗЕМЛЯНОЙ (Dirt-Free) -->
+                <div class="bg-slate-950 border-2 border-emerald-500/50 rounded-2xl overflow-hidden shadow-lg relative flex flex-col justify-between hover:border-emerald-500 transition-all duration-300">
+                    <div class="absolute top-0 right-0 bg-emerald-500 text-slate-950 text-[9px] font-extrabold uppercase tracking-wider py-1 px-3 rounded-bl-xl">Рельефный Дар</div>
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="bg-emerald-900/40 text-emerald-400 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border border-emerald-900/50">Dirt-Free</span>
+                            <span class="text-xs text-slate-500 font-mono">4096 MB RAM</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 font-mono">Земляной (Free)</h3>
+                        <div class="text-2xl font-extrabold text-emerald-500 mb-6 font-poppins">0₽ <span class="text-slate-500 text-xs line-through font-normal">299₽ / мес</span></div>
+                        
+                        <ul class="space-y-3 text-sm text-slate-400">
+                            <li class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-emerald-500"></i> <span>1 vCPU Core (3.2 GHz)</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i> <span>4 GB (4096 MB) RAM</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> <span>10 GB NVMe SSD</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-emerald-500"></i> <span>mc.[название].land</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> <span>До 5 игроков</span></li>
+                        </ul>
+                    </div>
+                    <div class="p-6 bg-slate-900/20 border-t border-slate-900">
+                        <button onclick="selectTariff('Dirt-Free', 0, '1 vCPU', '4 GB (4096 MB)', '10 GB')" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold transition duration-200">Выбрать бесплатно</button>
+                    </div>
+                </div>
+
+                <!-- Тариф: КАМЕННЫЙ (Stone-Premium) -->
+                <div class="bg-slate-950 border border-slate-900 rounded-2xl overflow-hidden hover:border-emerald-500/30 transition-all duration-300 flex flex-col justify-between">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="bg-slate-800 text-slate-300 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border border-slate-700/50">Stone-Premium</span>
+                            <span class="text-xs text-emerald-400 font-semibold font-mono">6144 MB RAM</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 font-mono">Каменный</h3>
+                        <div class="text-2xl font-extrabold text-emerald-400 mb-6 font-poppins">399₽ <span class="text-slate-500 text-xs font-normal">/ мес</span></div>
+                        
+                        <ul class="space-y-3 text-sm text-slate-400">
+                            <li class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-emerald-500"></i> <span>2 vCPU Cores (3.6 GHz)</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i> <span>6 GB (6144 MB) RAM</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> <span>25 GB NVMe SSD</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-emerald-500"></i> <span>mc.[название].land</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> <span>До 15 игроков</span></li>
+                        </ul>
+                    </div>
+                    <div class="p-6 bg-slate-900/20 border-t border-slate-900">
+                        <button onclick="selectTariff('Stone-Premium', 399, '2 vCPU', '6 GB (6144 MB)', '25 GB')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-500 hover:text-slate-950 text-slate-300 font-bold transition duration-200">Выбрать</button>
+                    </div>
+                </div>
+
+                <!-- Тариф: ЖЕЛЕЗНЫЙ (Iron-Core) -->
+                <div class="bg-slate-950 border border-slate-900 rounded-2xl overflow-hidden hover:border-emerald-500/30 transition-all duration-300 flex flex-col justify-between">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="bg-cyan-950/40 text-cyan-400 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border border-cyan-950/50">Iron-Core</span>
+                            <span class="text-xs text-slate-400 font-mono">8192 MB RAM</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 font-mono">Железный</h3>
+                        <div class="text-2xl font-extrabold text-emerald-400 mb-6 font-poppins">699₽ <span class="text-slate-500 text-xs font-normal">/ мес</span></div>
+                        
+                        <ul class="space-y-3 text-sm text-slate-400">
+                            <li class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-emerald-500"></i> <span>4 vCPU Cores (4.0 GHz)</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i> <span>8 GB (8192 MB) RAM</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> <span>45 GB NVMe SSD</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-emerald-500"></i> <span>mc.[название].land</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> <span>До 50 игроков</span></li>
+                        </ul>
+                    </div>
+                    <div class="p-6 bg-slate-900/20 border-t border-slate-900">
+                        <button onclick="selectTariff('Iron-Core', 699, '4 vCPU', '8 GB (8192 MB)', '45 GB')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-500 hover:text-slate-950 text-slate-300 font-bold transition duration-200">Выбрать</button>
+                    </div>
+                </div>
+
+                <!-- Тариф: БЕДРОКОВЫЙ (Bedrock-Ultra) -->
+                <div class="bg-slate-950 border border-slate-900 rounded-2xl overflow-hidden hover:border-emerald-500/30 transition-all duration-300 flex flex-col justify-between">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="bg-red-950/40 text-red-400 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border border-red-950/50">Bedrock-Ultra</span>
+                            <span class="text-xs text-slate-500 font-mono">16384 MB RAM</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 font-mono">Бедроковый</h3>
+                        <div class="text-2xl font-extrabold text-emerald-400 mb-6 font-poppins">1299₽ <span class="text-slate-500 text-xs font-normal">/ мес</span></div>
+                        
+                        <ul class="space-y-3 text-sm text-slate-400">
+                            <li class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-emerald-500"></i> <span>8 vCPU Cores (4.5 GHz)</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i> <span>16 GB (16384 MB) RAM</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> <span>80 GB NVMe SSD</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-emerald-500"></i> <span>mc.[название].land</span></li>
+                            <li class="flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-emerald-500"></i> <span>Без ограничений</span></li>
+                        </ul>
+                    </div>
+                    <div class="p-6 bg-slate-900/20 border-t border-slate-900">
+                        <button onclick="selectTariff('Bedrock-Ultra', 1299, '8 vCPU', '16 GB (16384 MB)', '80 GB')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-500 hover:text-slate-950 text-slate-300 font-bold transition duration-200">Выбрать</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. ФЕЙКОВАЯ ИНТЕРАКТИВНАЯ ОПЛАТА И НАСТРОЙКА -->
+        <section id="payment-section" class="hidden space-y-6 max-w-4xl mx-auto">
+            <div class="flex items-center gap-4">
+                <button onclick="goToTariffs()" class="p-2.5 bg-slate-900 hover:bg-slate-850 text-slate-300 rounded-xl border border-slate-800 transition">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h1 class="text-2xl font-poppins font-black text-white">Оформление владения (Демо-режим)</h1>
+                    <p class="text-slate-400 text-xs">Привязка виртуальной тестовой карты для инициализации игрового сервера</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                <!-- Левая сторона: Параметры сервера -->
+                <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 space-y-5">
+                    <h3 class="text-lg font-bold text-white border-b border-slate-900 pb-3 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-5 h-5 text-emerald-500"></i>
+                        <span>Параметры инстанса</span>
+                    </h3>
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Название сервера (только латиница, без пробелов)</label>
+                        <input id="new-server-name" type="text" oninput="updateDomainPreview(this)" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono" placeholder="my-wilderness">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Выделенный игровой домен</label>
+                        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+                            <span class="text-slate-400 font-mono text-sm">Адрес подключения:</span>
+                            <span id="domain-preview" class="font-mono text-emerald-500 font-bold text-sm">mc.my-wilderness.land</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Выбранный тариф</label>
+                        <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-800">
+                            <div>
+                                <span id="summary-tariff-name" class="font-bold text-white">Тариф</span>
+                                <span id="summary-tariff-specs" class="block text-xs text-slate-500">CPU, RAM, DISK</span>
+                            </div>
+                            <span id="summary-tariff-price" class="font-poppins font-extrabold text-emerald-500 text-lg">0₽</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Промокод</label>
+                        <div class="flex gap-2">
+                            <input id="promo-input" type="text" class="flex-grow bg-slate-900 border border-slate-800 rounded-xl py-2.5 px-4 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono uppercase" placeholder="Введите промокод (LAND)">
+                            <button type="button" onclick="applyPromo()" class="bg-emerald-500/10 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-emerald-500/20 px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                <i data-lucide="ticket" class="w-4 h-4"></i>
+                                <span>Применить</span>
+                            </button>
+                        </div>
+                        <p id="promo-status" class="text-xs mt-2.5 hidden"></p>
+                    </div>
+                </div>
+
+                <!-- Правая сторона: Анимированная Карта и Оплата -->
+                <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 space-y-6">
+                    <h3 class="text-lg font-bold text-white border-b border-slate-900 pb-3 flex items-center gap-2">
+                        <i data-lucide="credit-card" class="w-5 h-5 text-emerald-500"></i>
+                        <span>Привязать карту (Симуляция)</span>
+                    </h3>
+
+                    <!-- Визуализатор Карты (3D Flip) -->
+                    <div class="card-container w-full h-48 select-none">
+                        <div id="credit-card" class="card-inner w-full h-full relative cursor-pointer" onclick="clickFlipCard()">
+                            <!-- Лицевая сторона -->
+                            <div class="card-front bg-gradient-to-tr from-emerald-600 to-teal-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between text-white border border-emerald-500/20">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-poppins font-black italic tracking-widest text-lg opacity-80">LAND PAY</span>
+                                    <svg class="w-10 h-10 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                </div>
+                                <div class="space-y-4">
+                                    <div id="card-display-number" class="font-mono text-xl tracking-[0.15em] text-center font-bold">•••• •••• •••• ••••</div>
+                                    <div class="flex justify-between items-center text-xs font-mono">
+                                        <div>
+                                            <span class="opacity-50 block uppercase text-[8px]">Исследователь</span>
+                                            <span id="card-display-holder" class="font-semibold tracking-wide uppercase">LAND EXPLORER</span>
+                                        </div>
+                                        <div>
+                                            <span class="opacity-50 block uppercase text-[8px]">Действует до</span>
+                                            <span id="card-display-expiry" class="font-semibold">MM/YY</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Обратная сторона -->
+                            <div class="card-back bg-gradient-to-tr from-emerald-950 to-slate-950 rounded-2xl p-6 shadow-xl flex flex-col justify-between text-white border border-emerald-500/20">
+                                <div class="w-full bg-slate-900 h-10 -mx-6 mt-1"></div>
+                                <div class="flex justify-end items-center mt-4">
+                                    <div class="bg-white/10 px-3 py-1.5 rounded text-right">
+                                        <span class="opacity-50 block uppercase text-[8px] text-white">CVV/CVC</span>
+                                        <span id="card-display-cvv" class="font-mono font-bold tracking-widest">***</span>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] opacity-40 text-center">Безопасный эквайринг LandHost Inc.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Форма Ввода Карты -->
+                    <form id="payment-input-form" onsubmit="processPayment(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Номер карты</label>
+                            <input id="card-input-number" type="text" maxlength="19" required oninput="formatCardNumber(this)" onfocus="flipCard(false)" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono" placeholder="4400 1234 5678 9000">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Срок действия</label>
+                                <input id="card-input-expiry" type="text" maxlength="5" required oninput="formatExpiry(this)" onfocus="flipCard(false)" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono" placeholder="MM/YY">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">CVV / CVC</label>
+                                <input id="card-input-cvv" type="password" maxlength="3" required oninput="syncCvv(this)" onfocus="flipCard(true)" onblur="flipCard(false)" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono" placeholder="***">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Имя владельца</label>
+                            <input id="card-input-holder" type="text" required oninput="syncHolder(this)" onfocus="flipCard(false)" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2.5 px-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition font-mono" placeholder="LAND EXPLORER">
+                        </div>
+
+                        <button type="submit" id="pay-btn" class="w-full mt-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-slate-950 font-extrabold py-3 px-4 rounded-xl shadow-lg transition duration-200 flex items-center justify-center gap-2">
+                            <span class="text-slate-950 font-extrabold">Запустить сервер за</span>
+                            <span id="pay-btn-price" class="text-emerald-950 font-black">0₽</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. ПАНЕЛЬ УПРАВЛЕНИЯ СЕРВЕРОМ -->
+        <section id="server-panel-section" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+                
+                <!-- Левый сайдбар управления (Sidebar) -->
+                <div class="lg:col-span-1 bg-slate-950 p-4 rounded-2xl border border-slate-900 flex flex-col justify-between min-h-[580px]">
+                    <div class="space-y-4">
+                        <div class="border-b border-slate-900 pb-3">
+                            <h2 id="panel-server-name" class="text-lg font-bold text-white font-mono">MyWorld</h2>
+                            <div class="flex items-center gap-1.5 mt-1">
+                                <span class="text-[10px] text-emerald-500 font-mono" id="panel-server-ip">mc.my-wilderness.land</span>
+                                <button onclick="copyIp()" class="text-slate-500 hover:text-emerald-300 transition text-[9px] font-bold">[COPY]</button>
+                            </div>
+                        </div>
+
+                        <!-- Список табов/разделов -->
+                        <nav class="space-y-1">
+                            <button onclick="switchTab('console')" id="tab-console" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="terminal" class="w-4 h-4"></i>
+                                <span>Консоль сервера</span>
+                            </button>
+                            <button onclick="switchTab('files')" id="tab-files" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="folder-open" class="w-4 h-4"></i>
+                                <span>Файлы & Конфиги</span>
+                            </button>
+                            <button onclick="switchTab('translator')" id="tab-translator" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition border border-dashed border-emerald-500/10">
+                                <i data-lucide="languages" class="w-4 h-4 text-emerald-500 animate-pulse"></i>
+                                <span class="text-slate-200 font-bold">ИИ-Переводчик</span>
+                            </button>
+                            <button onclick="switchTab('players')" id="tab-players" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                                <span>Игроки & Вайтлист</span>
+                            </button>
+                            <button onclick="switchTab('plugins')" id="tab-plugins" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="toy-brick" class="w-4 h-4"></i>
+                                <span>Плагины</span>
+                            </button>
+                            <button onclick="switchTab('backups')" id="tab-backups" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                <span>Резервные копии</span>
+                            </button>
+                            <button onclick="switchTab('databases')" id="tab-databases" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="database" class="w-4 h-4"></i>
+                                <span>Базы данных SQL</span>
+                            </button>
+                            <button onclick="switchTab('startup')" id="tab-startup" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="settings-2" class="w-4 h-4"></i>
+                                <span>Версия & Запуск</span>
+                            </button>
+                            <button onclick="switchTab('sftp')" id="tab-sftp" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition">
+                                <i data-lucide="key" class="w-4 h-4"></i>
+                                <span>Доступ по SFTP</span>
+                            </button>
+                            <button onclick="goToSupport()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-emerald-950/25 hover:text-emerald-400 font-semibold text-xs transition border border-transparent hover:border-emerald-900/30">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-emerald-500 animate-bounce"></i>
+                                <span>Чат техподдержки Gemini</span>
+                            </button>
+                            <button id="admin-panel-btn-sidebar" onclick="goToAdminPanel()" class="hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-purple-400 hover:bg-purple-950/25 font-bold text-xs transition border border-transparent hover:border-purple-900/30">
+                                <i data-lucide="shield" class="w-4 h-4"></i>
+                                <span>Админ-панель</span>
+                            </button>
+                        </nav>
+                    </div>
+
+                    <!-- Блок пользователя в сайдбаре -->
+                    <div class="border-t border-slate-900 pt-4 mt-6">
+                        <div class="flex items-center justify-between bg-slate-900/40 p-3 rounded-xl border border-slate-900">
+                            <div class="flex items-center gap-2">
+                                <div class="w-7 h-7 bg-emerald-500/10 rounded-full flex items-center justify-center">
+                                    <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                </div>
+                                <span id="sidebar-user" class="text-xs font-bold font-mono text-slate-300 truncate max-w-[80px]">Explorer</span>
+                            </div>
+                            <button onclick="logout()" class="p-1.5 bg-slate-950 hover:bg-red-950/40 hover:text-red-400 rounded-lg text-slate-400 border border-slate-900 hover:border-red-900/30 transition duration-150" title="Выйти из аккаунта">
+                                <i data-lucide="log-out" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Правая контентная область -->
+                <div class="lg:col-span-3 space-y-6">
+                    
+                    <!-- Верхняя панель со статусом и кнопками питания -->
+                    <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
+                        <div class="flex items-center gap-3">
+                            <div class="relative flex items-center justify-center">
+                                <span id="status-indicator" class="w-3.5 h-3.5 rounded-full bg-red-500"></span>
+                            </div>
+                            <div>
+                                <span id="status-text" class="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono">Выключен</span>
+                                <p class="text-[10px] text-slate-500 font-mono" id="stat-active-tariff">Тариф: Dirt-Free</p>
+                            </div>
+                        </div>
+
+                        <!-- Прогресс-бар долгого запуска -->
+                        <div id="boot-progress-container" class="hidden flex-grow max-w-xs mx-4 bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+                            <div id="boot-progress-bar" class="bg-gradient-to-r from-emerald-500 to-emerald-300 h-full w-0 transition-all duration-300"></div>
+                        </div>
+
+                        <!-- КНОПКИ ПИТАНИЯ -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="startServer()" id="btn-start" class="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-500/20 flex items-center gap-1.5 transition duration-150">
+                                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                <span>Старт</span>
+                            </button>
+                            <button onclick="restartServer()" id="btn-restart" class="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-500/20 flex items-center gap-1.5 transition duration-150 hidden">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Рестарт</span>
+                            </button>
+                            <button onclick="stopServer()" id="btn-stop" class="bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold border border-red-500/20 flex items-center gap-1.5 transition duration-150 hidden">
+                                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                                <span>Стоп</span>
+                            </button>
+                            <button onclick="killServer()" id="btn-kill" class="bg-orange-500/10 text-orange-400 hover:bg-orange-600 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold border border-orange-500/20 flex items-center gap-1.5 transition duration-150 hidden">
+                                <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                                <span>Убить (Kill)</span>
+                            </button>
+                            <button onclick="reinstallServer()" id="btn-reinstall" class="bg-red-500/10 text-red-400 hover:bg-red-650 hover:text-white px-3.5 py-2 rounded-xl text-xs font-bold border border-red-900/20 flex items-center gap-1.5 transition duration-150">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Переустановить</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Живые показатели -->
+                    <div id="performance-stats-bar" class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-900 shadow-lg">
+                        <div class="bg-slate-900/40 p-3 rounded-xl border border-slate-900 flex items-center gap-3">
+                            <div class="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-400"><i data-lucide="cpu" class="w-4 h-4"></i></div>
+                            <div class="flex-grow">
+                                <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                                    <span>Загрузка CPU</span>
+                                    <span id="stat-cpu-val" class="font-bold">0%</span>
+                                </div>
+                                <div class="w-full bg-slate-950 h-1 rounded-full mt-1.5 overflow-hidden">
+                                    <div id="stat-cpu-bar" class="bg-emerald-500 h-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/40 p-3 rounded-xl border border-slate-900 flex items-center gap-3">
+                            <div class="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-400"><i data-lucide="hard-drive" class="w-4 h-4"></i></div>
+                            <div class="flex-grow">
+                                <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                                    <span>RAM (ОЗУ)</span>
+                                    <span id="stat-ram-val" class="font-bold">0 MB</span>
+                                </div>
+                                <div class="w-full bg-slate-950 h-1 rounded-full mt-1.5 overflow-hidden">
+                                    <div id="stat-ram-bar" class="bg-emerald-500 h-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/40 p-3 rounded-xl border border-slate-900 flex items-center gap-3">
+                            <div class="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-400"><i data-lucide="users" class="w-4 h-4"></i></div>
+                            <div class="flex-grow">
+                                <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                                    <span>Игроки</span>
+                                    <span id="stat-players-val" class="font-bold">0 / 0</span>
+                                </div>
+                                <div class="w-full bg-slate-950 h-1 rounded-full mt-1.5 overflow-hidden">
+                                    <div id="stat-players-bar" class="bg-emerald-500 h-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/40 p-3 rounded-xl border border-slate-900 flex items-center gap-3">
+                            <div class="p-2.5 bg-emerald-500/10 rounded-lg text-emerald-400"><i data-lucide="activity" class="w-4 h-4"></i></div>
+                            <div class="flex-grow">
+                                <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                                    <span>TPS (Стабильность)</span>
+                                    <span id="stat-tps-val" class="font-bold">0.00</span>
+                                </div>
+                                <div class="w-full bg-slate-950 h-1 rounded-full mt-1.5 overflow-hidden">
+                                    <div id="stat-tps-bar" class="bg-emerald-500 h-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 1: КОНСОЛЬ -->
+                    <div id="content-console" class="space-y-4">
+                        <div class="bg-black/90 rounded-2xl border border-slate-900 shadow-2xl overflow-hidden font-mono flex flex-col h-[450px]">
+                            <div class="bg-slate-950 border-b border-slate-900 px-4 py-3 flex justify-between items-center text-xs text-slate-500">
+                                <span>ИНТЕРАКТИВНЫЙ ТЕРМИНАЛ LANDHOST</span>
+                                <span class="text-emerald-500 font-bold flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-online"></span> LIVE
+                                </span>
+                            </div>
+
+                            <div id="console-logs" class="p-4 flex-grow overflow-y-auto space-y-1.5 text-slate-300 text-xs selection:bg-emerald-500 selection:text-slate-950 font-mono"></div>
+
+                            <form onsubmit="executeCommand(event)" class="border-t border-slate-900 flex bg-slate-950">
+                                <span class="pl-4 py-3 text-slate-500 select-none">&gt;</span>
+                                <input id="console-input" type="text" autocomplete="off" class="w-full bg-transparent border-none outline-none py-3 px-2 text-slate-100 placeholder-slate-600 text-xs focus:ring-0" placeholder="Введите команду (например: /op Steve, /say Привет, /help)...">
+                                <button type="submit" class="bg-emerald-500/10 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 font-bold px-5 py-3 text-xs transition border-l border-slate-900">Отправить</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 2: ФАЙЛЫ -->
+                    <div id="content-files" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <h2 class="text-lg font-bold text-white mb-2">Менеджер конфигурационных файлов</h2>
+                            <p class="text-slate-400 text-xs mb-6">Редактируйте параметры игрового мира, плагинов и ядра в реальном времени.</p>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <div class="lg:col-span-1 bg-slate-900/40 p-3 rounded-xl border border-slate-900 h-fit space-y-1">
+                                    <span class="text-[10px] uppercase font-bold text-slate-500 tracking-wider block px-2 mb-2">Проводник</span>
+                                    <button onclick="openFileInEditor('server.properties')" id="file-item-server-properties" class="w-full text-left px-3 py-2 rounded-lg text-emerald-400 font-semibold text-xs transition flex items-center gap-2">
+                                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                                        <span>server.properties</span>
+                                    </button>
+                                    <button onclick="openFileInEditor('whitelist.json')" id="file-item-whitelist-json" class="w-full text-left px-3 py-2 rounded-lg text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition flex items-center gap-2">
+                                        <i data-lucide="file-json" class="w-4 h-4"></i>
+                                        <span>whitelist.json</span>
+                                    </button>
+                                    <button onclick="openFileInEditor('spigot.yml')" id="file-item-spigot-yml" class="w-full text-left px-3 py-2 rounded-lg text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition flex items-center gap-2">
+                                        <i data-lucide="file-code" class="w-4 h-4"></i>
+                                        <span>spigot.yml</span>
+                                    </button>
+                                </div>
+
+                                <div class="lg:col-span-2 space-y-4">
+                                    <div class="bg-slate-900 rounded-xl border border-slate-850 p-4 space-y-3">
+                                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                                            <span class="font-mono text-xs font-bold text-slate-200" id="editor-filename">server.properties</span>
+                                            <button onclick="triggerFileDownload()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-1.5 rounded-lg border border-slate-700 text-xs flex items-center gap-1.5">
+                                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                                <span>Скачать</span>
+                                            </button>
+                                        </div>
+                                        <textarea id="file-editor-area" rows="11" class="w-full bg-slate-950 border border-slate-850 rounded-xl p-3 font-mono text-xs text-emerald-500 focus:outline-none focus:border-emerald-500 transition resize-y"></textarea>
+                                        <div class="flex justify-end">
+                                            <button onclick="saveFileFromEditor()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition">Сохранить изменения</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка ИИ-ПЕРЕВОДЧИК -->
+                    <div id="content-translator" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <h2 class="text-lg font-bold text-white mb-2 flex items-center gap-2">
+                                <i data-lucide="languages" class="w-5 h-5 text-emerald-500"></i>
+                                <span>Интеллектуальный Переводчик LandHost</span>
+                            </h2>
+                            <p class="text-slate-400 text-xs mb-6">Переводите логи, описания (MOTD), файлы конфигураций или плагины, сохраняя все знаки параграфов и форматирования (§a, §l, &c, YAML ключи) силами ИИ Gemini.</p>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Исходный текст</span>
+                                        <select id="translate-direction" class="bg-slate-900 border border-slate-800 text-xs rounded-xl px-2.5 py-1 text-emerald-400 font-bold focus:outline-none">
+                                            <option value="en-ru">Английский → Русский</option>
+                                            <option value="ru-en">Русский → Английский</option>
+                                        </select>
+                                    </div>
+                                    <textarea id="translate-input" rows="8" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500 transition" placeholder="Пример: motd=&sect;6&sect;lWelcome to LandHost! &sect;aEnjoy the wilderness!"></textarea>
+                                    <button onclick="runAiTranslation()" id="translate-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+                                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                        <span>Перевести через Gemini AI</span>
+                                    </button>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Результат перевода</span>
+                                        <button onclick="copyTranslationResult()" class="text-xs text-slate-500 hover:text-emerald-400 transition flex items-center gap-1.5 font-bold">[КОПИРОВАТЬ]</button>
+                                    </div>
+                                    <div class="relative">
+                                        <textarea id="translate-output" readonly rows="8" class="w-full bg-slate-900/50 border border-slate-800 rounded-xl p-3 font-mono text-xs text-emerald-400 focus:outline-none" placeholder="Результат появится здесь..."></textarea>
+                                        <!-- Скрытый индикатор загрузки -->
+                                        <div id="translator-loader" class="absolute inset-0 bg-slate-950/80 rounded-xl flex flex-col items-center justify-center gap-3 hidden">
+                                            <div class="animate-spin rounded-full h-8 w-8 border-2 border-emerald-500 border-t-transparent"></div>
+                                            <span class="text-xs text-slate-400 italic">Gemini обрабатывает разметку...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 3: ИГРОКИ & ВАЙТЛИСТ -->
+                    <div id="content-players" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-900">
+                                <div>
+                                    <h2 class="text-lg font-bold text-white">Список игроков и Белый список (Whitelist)</h2>
+                                    <p class="text-slate-450 text-xs mt-1">Вайтлист предотвращает несанкционированный вход игроков на сервер.</p>
+                                </div>
+                                
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <!-- Симуляция игроков -->
+                                    <div class="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
+                                        <label class="text-xs text-slate-300 font-semibold cursor-pointer" for="toggle-simulation-btn">Симуляция игроков:</label>
+                                        <button id="toggle-simulation-btn" onclick="togglePlayerSimulation()" class="bg-slate-800 hover:bg-slate-700 text-xs font-bold py-1 px-3 rounded-lg border border-slate-700 text-slate-400 transition">ВЫКЛ</button>
+                                    </div>
+                                    <!-- Вайтлист -->
+                                    <div class="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
+                                        <span class="text-xs text-slate-300 font-semibold">Whitelist:</span>
+                                        <button id="toggle-whitelist-btn" onclick="toggleWhitelist()" class="bg-red-500/15 text-red-400 hover:bg-red-500/25 text-xs font-bold py-1 px-3 rounded-lg border border-red-500/20 transition">ВЫКЛ</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <!-- Список Игроков Онлайн -->
+                                <div class="space-y-3">
+                                    <h3 class="text-sm font-bold text-slate-300">Онлайн игроки на сервере</h3>
+                                    <div id="players-list-container" class="space-y-3"></div>
+                                    <div id="no-players-online" class="py-8 text-center text-slate-500 border border-dashed border-slate-900 rounded-xl">
+                                        <i data-lucide="users" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
+                                        <p class="text-xs">Сейчас никто не играет</p>
+                                    </div>
+                                </div>
+
+                                <!-- Добавление / Удаление из Вайтлиста -->
+                                <div class="space-y-4">
+                                    <h3 class="text-sm font-bold text-slate-300">Редактор Белого Списка (Whitelist)</h3>
+                                    <form onsubmit="addPlayerToWhitelist(event)" class="flex gap-2">
+                                        <input id="whitelist-player-name" required type="text" class="bg-slate-900 border border-slate-850 rounded-xl py-2 px-3 text-xs text-slate-200 outline-none focus:border-emerald-500 w-full font-mono" placeholder="Введите никнейм игрока...">
+                                        <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition">Добавить</button>
+                                    </form>
+
+                                    <div id="whitelist-players-container" class="space-y-2 max-h-48 overflow-y-auto pr-2"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 4: ПЛАГИНЫ -->
+                    <div id="content-plugins" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <h2 class="text-lg font-bold text-white mb-2">Менеджер плагинов Spigot/Paper</h2>
+                            <p class="text-slate-400 text-xs mb-6">Расширяйте функционал своего мира популярными плагинами в один клик.</p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="plugins-list-grid">
+                                <!-- WorldEdit -->
+                                <div class="bg-slate-900/40 p-4 rounded-xl border border-slate-900 flex items-center justify-between">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-white text-sm">WorldEdit</span>
+                                            <span class="text-[9px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20 font-bold">CORE</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-1 max-w-[200px]">Изменяйте ландшафт карты топориком.</p>
+                                    </div>
+                                    <button onclick="togglePlugin('WorldEdit', this)" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150">Установить</button>
+                                </div>
+
+                                <!-- EssentialsX -->
+                                <div class="bg-slate-900/40 p-4 rounded-xl border border-slate-900 flex items-center justify-between">
+                                    <div>
+                                        <span class="font-bold text-white text-sm">EssentialsX</span>
+                                        <p class="text-[11px] text-slate-500 mt-1 max-w-[200px]">Команды /home, /warp, /spawn и экономика.</p>
+                                    </div>
+                                    <button onclick="togglePlugin('EssentialsX', this)" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150">Установить</button>
+                                </div>
+
+                                <!-- Vault -->
+                                <div class="bg-slate-900/40 p-4 rounded-xl border border-slate-900 flex items-center justify-between">
+                                    <div>
+                                        <span class="font-bold text-white text-sm">Vault</span>
+                                        <p class="text-[11px] text-slate-500 mt-1 max-w-[200px]">Связующий плагин для работы экономики.</p>
+                                    </div>
+                                    <button onclick="togglePlugin('Vault', this)" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150">Установить</button>
+                                </div>
+
+                                <!-- ClearLag -->
+                                <div class="bg-slate-900/40 p-4 rounded-xl border border-slate-900 flex items-center justify-between">
+                                    <div>
+                                        <span class="font-bold text-white text-sm">ClearLag</span>
+                                        <p class="text-[11px] text-slate-500 mt-1 max-w-[200px]">Авто-удаление мусора с земли для снижения лагов.</p>
+                                    </div>
+                                    <button onclick="togglePlugin('ClearLag', this)" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150">Установить</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 5: РЕЗЕРВНЫЕ КОПИИ -->
+                    <div id="content-backups" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <div class="flex justify-between items-center mb-6">
+                                <div>
+                                    <h2 class="text-lg font-bold text-white">Резервные копии (Бэкапы)</h2>
+                                    <p class="text-slate-400 text-xs">Вы можете создать снимок сервера в любое время для защиты ваших данных.</p>
+                                </div>
+                                <button onclick="createBackup()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition">
+                                    <i data-lucide="plus-circle" class="w-4 h-4 text-slate-950"></i>
+                                    <span class="text-slate-950 font-extrabold">Создать бэкап</span>
+                                </button>
+                            </div>
+
+                            <div id="backups-list-container" class="space-y-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 6: БАЗЫ ДАННЫХ -->
+                    <div id="content-databases" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <div class="flex justify-between items-center mb-6">
+                                <div>
+                                    <h2 class="text-lg font-bold text-white">Выделенная база данных MySQL</h2>
+                                    <p class="text-slate-400 text-xs">Подключайте базы данных к плагинам (например, LuckPerms или CoreProtect).</p>
+                                </div>
+                                <button id="btn-create-db" onclick="createDatabase()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition">
+                                    <i data-lucide="database" class="w-4 h-4 text-slate-950"></i>
+                                    <span class="text-slate-950 font-extrabold">Создать базу данных</span>
+                                </button>
+                            </div>
+
+                            <div id="database-details" class="hidden bg-slate-900/40 p-4 rounded-xl border border-slate-900 space-y-4 font-mono text-xs">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-sans">Хост (Host)</span>
+                                        <span class="text-white">mysql.landhost.land</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-sans">Порт (Port)</span>
+                                        <span class="text-white">3306</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-sans">Имя БД / Пользователь</span>
+                                        <span id="db-user-val" class="text-white">db_land</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] text-slate-500 block uppercase font-sans">Пароль (Password)</span>
+                                        <span class="text-emerald-500 font-bold">●●●●●●●●●●●●</span>
+                                    </div>
+                                </div>
+                                <div class="pt-2 border-t border-slate-900 text-right">
+                                    <button onclick="recreateDbPassword()" class="bg-slate-800 hover:bg-slate-750 text-slate-300 py-1.5 px-3 rounded-lg border border-slate-700 text-[10px] transition">Сбросить пароль</button>
+                                </div>
+                            </div>
+
+                            <div id="no-database-placeholder" class="py-12 text-center text-slate-500 border border-dashed border-slate-900 rounded-xl">
+                                <i data-lucide="database" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
+                                <p class="text-xs">База данных еще не создана.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 7: ПАРАМЕТРЫ ЗАПУСКА -->
+                    <div id="content-startup" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <h2 class="text-lg font-bold text-white mb-2 font-mono">Конфигуратор запуска</h2>
+                            <p class="text-slate-400 text-xs mb-6">Изменяйте ядро, версию Minecraft и версию виртуальной Java-машины.</p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-450 uppercase tracking-wider mb-2">Выбор Ядра (Software)</label>
+                                    <select id="startup-software" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-200 outline-none focus:border-emerald-500">
+                                        <option value="paper">Paper (Оптимально)</option>
+                                        <option value="purpur">Purpur (Рекомендуемо)</option>
+                                        <option value="spigot">Spigot</option>
+                                        <option value="forge">Forge (С модами)</option>
+                                        <option value="fabric">Fabric (Легковесный)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-450 uppercase tracking-wider mb-2">Версия игры</label>
+                                    <select id="startup-version" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-200 outline-none focus:border-emerald-500">
+                                        <option value="1.21">1.21 (Новейшая)</option>
+                                        <option value="1.20.4">1.20.4</option>
+                                        <option value="1.19.4">1.19.4</option>
+                                        <option value="1.16.5">1.16.5 (Для серверов)</option>
+                                        <option value="1.12.2">1.12.2 (Классика)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-450 uppercase tracking-wider mb-2">Версия Java</label>
+                                    <select id="startup-java" class="w-full bg-slate-900 border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-200 outline-none focus:border-emerald-500">
+                                        <option value="java21">Java 21 (Рекомендуется для 1.21)</option>
+                                        <option value="java17">Java 17 (Для 1.17-1.20)</option>
+                                        <option value="java11">Java 11</option>
+                                        <option value="java8">Java 8 (Для 1.12.2)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mt-6 pt-4 border-t border-slate-900 flex justify-end">
+                                <button onclick="saveStartupSettings()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2 px-5 rounded-xl text-xs transition">Сохранить параметры запуска</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Вкладка 8: ДОСТУП SFTP -->
+                    <div id="content-sftp" class="hidden space-y-6">
+                        <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 shadow-lg">
+                            <h2 class="text-lg font-bold text-white mb-2">Подключение по протоколу SFTP</h2>
+                            <p class="text-slate-400 text-xs mb-6">Вы можете использовать сторонние клиенты, такие как FileZilla или WinSCP, для полной передачи файлов.</p>
+
+                            <div class="bg-slate-900/40 p-5 rounded-xl border border-slate-900 space-y-4 font-mono text-xs max-w-2xl">
+                                <div class="flex justify-between items-center border-b border-slate-850 pb-2">
+                                    <span class="text-slate-400 font-sans">Хост подключения:</span>
+                                    <span class="text-emerald-400">sftp.landhost.land</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-850 pb-2">
+                                    <span class="text-slate-400 font-sans">Порт:</span>
+                                    <span class="text-white">2022</span>
+                                </div>
+                                <div class="flex justify-between items-center border-b border-slate-850 pb-2">
+                                    <span class="text-slate-400 font-sans">Имя пользователя (Login):</span>
+                                    <span class="text-white" id="sftp-user-val">u_land_srv</span>
+                                </div>
+                                <div class="flex justify-between items-center pb-2">
+                                    <span class="text-slate-400 font-sans">Пароль (SFTP):</span>
+                                    <span class="text-slate-400">Используйте ваш пароль от аккаунта LandHost</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. РАЗДЕЛ ТЕХПОДДЕРЖКИ (ЧАТ) -->
+        <section id="support-section" class="hidden max-w-4xl mx-auto space-y-6">
+            <div class="flex items-center gap-4">
+                <button onclick="goToDashboard()" class="p-2.5 bg-slate-900 hover:bg-slate-850 text-slate-300 rounded-xl border border-slate-800 transition">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h1 class="text-2xl font-poppins font-black text-white">Служба Поддержки Gemini</h1>
+                    <p class="text-slate-400 text-xs">Ваш личный ассистент от Google на страже монолитности ваших миров.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-sans">
+                <!-- Сайдбар поддержки: Карточка Gemini -->
+                <div class="md:col-span-1 bg-slate-950 p-6 rounded-2xl border border-slate-900 space-y-6 flex flex-col justify-between">
+                    <div class="flex flex-col items-center text-center">
+                        <div class="relative mb-3 flex items-center justify-center p-4">
+                            <!-- Gemini Sparkling Avatar Symbol -->
+                            <div class="w-20 h-20 bg-gradient-to-tr from-emerald-500 via-teal-500 to-emerald-400 rounded-full flex items-center justify-center shadow-2xl relative overflow-hidden">
+                                <div class="absolute inset-1 bg-slate-950 rounded-full flex items-center justify-center">
+                                    <i data-lucide="sparkles" class="w-10 h-10 text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-300 animate-pulse"></i>
+                                </div>
+                            </div>
+                            <span class="absolute bottom-2 right-2 w-4 h-4 rounded-full bg-emerald-500 border-2 border-slate-950 pulse-online"></span>
+                        </div>
+                        <h3 class="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 font-poppins">Gemini AI</h3>
+                        <p class="text-xs text-emerald-500 font-semibold font-mono">Google Language Model</p>
+                    </div>
+
+                    <div class="border-t border-slate-900 pt-4 space-y-3 text-xs text-slate-400">
+                        <div class="flex justify-between"><span class="font-semibold text-slate-500">Разработчик:</span><span class="text-emerald-400 font-mono font-bold">Google Inc.</span></div>
+                        <div class="flex justify-between"><span class="font-semibold text-slate-500">Провайдер:</span><span class="text-white font-mono font-bold">LandHost Core</span></div>
+                        <div class="flex justify-between"><span class="font-semibold text-slate-500">База знаний:</span><span class="text-emerald-500 font-mono font-bold">Minecraft 1.21+</span></div>
+                    </div>
+                </div>
+
+                <!-- Правая часть: Окно чата -->
+                <div class="md:col-span-2 bg-slate-950 rounded-2xl border border-slate-900 flex flex-col h-[500px]">
+                    <div class="bg-slate-900/60 border-b border-slate-900 p-4 flex items-center justify-between">
+                        <span class="font-bold text-sm text-white">Чат с Gemini Assistant</span>
+                        <span class="text-[10px] bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">AI ШЛЮЗ АКТИВЕН</span>
+                    </div>
+
+                    <!-- Окно сообщений -->
+                    <div id="support-chat-messages" class="p-4 flex-grow overflow-y-auto space-y-4 text-xs font-sans">
+                        <!-- Сюда добавляются сообщения -->
+                    </div>
+
+                    <!-- Блок ввода сообщения -->
+                    <form onsubmit="sendSupportMessage(event)" class="border-t border-slate-900 flex p-3 bg-slate-900/30">
+                        <input id="support-chat-input" required type="text" autocomplete="off" class="flex-grow bg-slate-900 border border-slate-850 rounded-xl py-3 px-4 text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 transition focus:ring-0" placeholder="Задайте свой технический вопрос по плагинам, серверам или ядру...">
+                        <button type="submit" id="support-send-btn" class="ml-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-5 rounded-xl text-xs transition flex items-center justify-center">
+                            <span>Отправить</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. ПАНЕЛЬ СЛЕДКИ / АДМИНИСТРАТОРА -->
+        <section id="admin-section" class="hidden space-y-6">
+            <div class="flex items-center justify-between bg-purple-950/20 border border-purple-900/40 p-6 rounded-2xl shadow-xl">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-poppins font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-300">СЕКРЕТНЫЙ ШПИОНАЖ (ADMIN MODE)</h1>
+                    <p class="text-slate-400 text-xs mt-1 font-mono">Вы вошли под аккаунтом NewFalse. Полный доступ к диалогам других пользователей.</p>
+                </div>
+                <button onclick="goToDashboard()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs py-2 px-4 rounded-xl font-bold transition text-slate-300 flex items-center gap-1.5">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                    <span>В дашборд</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 font-sans">
+                <!-- Левая колонка: Список пользователей хостинга -->
+                <div class="lg:col-span-1 bg-slate-950 p-4 rounded-2xl border border-slate-900 space-y-4">
+                    <h3 class="text-sm font-bold text-purple-400 flex items-center gap-2">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span>Все зарегистрированные аккаунты</span>
+                    </h3>
+                    <div id="admin-users-list" class="space-y-2 max-h-[500px] overflow-y-auto pr-2">
+                        <!-- Список пользователей будет отрисовываться динамически -->
+                    </div>
+                </div>
+
+                <!-- Правая часть: Полное досье и шпионаж -->
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Досье выбранного пользователя -->
+                    <div class="bg-slate-950 p-6 rounded-2xl border border-slate-900 space-y-4">
+                        <h3 class="text-md font-bold text-white flex items-center gap-2">
+                            <i data-lucide="eye" class="w-5 h-5 text-purple-400"></i>
+                            <span>Слежка за пользователем: <span id="spy-target-name" class="text-emerald-400 font-mono font-bold">Выберите цель</span></span>
+                        </h3>
+
+                        <!-- Данные пользователя -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+                            <div class="bg-slate-900 p-3 rounded-xl border border-slate-850">
+                                <span class="text-slate-500 block">ТЕКУЩИЕ ДЕЙСТВИЯ</span>
+                                <span id="spy-target-activity" class="text-emerald-400 font-bold">Нет активности</span>
+                            </div>
+                            <div class="bg-slate-900 p-3 rounded-xl border border-slate-850">
+                                <span class="text-slate-500 block">АКТИВНЫЙ ТАРИФ И СЕРВЕР</span>
+                                <span id="spy-target-tariff" class="text-white">Нет купленных серверов</span>
+                            </div>
+                        </div>
+
+                        <!-- Перехват чата поддержки -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs font-bold text-purple-400 font-poppins">ШПИОНАЖ ЗА ЧАТОМ (ОТВЕТ ОТ ЛИЦА GEMINI)</span>
+                                <span class="text-[9px] bg-red-500/20 text-red-400 font-bold border border-red-500/20 px-2 py-0.5 rounded-md">LIVE INTERCEPT</span>
+                            </div>
+                            <div id="admin-spy-chat-box" class="bg-slate-950 border border-slate-900 rounded-xl h-60 overflow-y-auto p-4 space-y-3 text-xs">
+                                <!-- Живой чат перехвата -->
+                            </div>
+
+                            <!-- Форма перехвата -->
+                            <form onsubmit="interceptChat(event)" class="flex gap-2">
+                                <input id="admin-spy-input" type="text" autocomplete="off" class="flex-grow bg-slate-900 border border-slate-850 rounded-xl py-2 px-3 text-xs text-slate-200 outline-none focus:border-purple-500 font-mono" placeholder="Ответить от лица Gemini...">
+                                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition">Написать как Gemini</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Футер страницы -->
+    <footer class="bg-slate-950 py-6 border-t border-slate-900 mt-12 relative z-10">
+        <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-500">
+            <div>© 2026 LandHost Inc. Монолитный высокоскоростной Minecraft-хостинг на экологически чистой энергии.</div>
+            <div class="flex gap-6">
+                <a href="#" class="hover:text-emerald-400 transition">Политика приватности</a>
+                <a href="#" class="hover:text-emerald-400 transition">Условия использования</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /* Инициализация глобального состояния приложения */
+        const state = {
+            currentUser: null,
+            servers: [],
+            activeServerId: null,
+            selectedTariff: null,
+            isRegMode: true,
+            serverConsoleLogs: {},
+            installedPlugins: {},
+            consoleIntervals: {},
+            statsIntervals: {},
+            serverFiles: {}, 
+            serverPlayers: {}, 
+            serverBackups: {}, 
+            serverDatabases: {}, 
+            currentEditingFile: 'server.properties',
+            whitelistEnabled: false,
+            simulatePlayers: false,
+            whitelistedPlayers: ["Notch", "Grumm", "Dinnerbone", "Steve", "Alex"],
+            discountPercent: 0,
+            appliedPromo: '',
+
+            // Система аккаунтов и шпионажа
+            accounts: [
+                { username: "MineExplorer_9", activity: "Запустил сервер", serversCount: 1, tariff: "Dirt-Free (4 GB)", chatHistory: [
+                    { sender: "MineExplorer_9", text: "Здравствуйте! А почему плагин EssentialsX не загружается?", time: "14:15" },
+                    { sender: "support", text: "Привет! Я ИИ Gemini от Google. Тебе нужно установить плагин Vault.jar, чтобы связать экономику EssentialsX и запустить сервер на полную мощность! 🌳", time: "14:16" }
+                ]},
+                { username: "BedrockKing", activity: "Редактирует spigot.yml", serversCount: 1, tariff: "Bedrock-Ultra (16 GB)", chatHistory: [
+                    { sender: "BedrockKing", text: "Привет, а у бедрокового тарифа какая частота процессора?", time: "14:20" },
+                    { sender: "support", text: "Приветствую! На тарифах Bedrock-Ultra мы выделяем высокопроизводительные ядра Intel Xeon до 4.5 ГГц. Полная стабильность при любом TPS! ⚡", time: "14:21" }
+                ]}
+            ],
+            selectedSpyTarget: "MineExplorer_9",
+            currentActivityInterval: null
+        };
+
+        // Запуск при старте
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            switchView('auth');
+            initAudio();
+            startGlobalUserActivitySim();
+        });
+
+        /* ================= ЗВУКОВЫЕ ЭФФЕКТЫ (Web Audio API) ================= */
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                } else if (type === 'success') {
+                    const now = audioCtx.currentTime;
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); 
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); 
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); 
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24); 
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+                    osc.start();
+                    osc.stop(now + 0.45);
+                } else if (type === 'beep') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.25);
+                }
+            } catch (err) {
+                console.log("Audio Context blocked or not supported yet", err);
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Building Toast notification system... --> */
+        /* ================= TOASTS (УВЕДОМЛЕНИЯ) ================= */
+        function showToast(title, message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-xl border shadow-xl flex gap-3 items-start transform translate-y-2 opacity-0 transition-all duration-300 pointer-events-auto bg-slate-900 w-80 max-w-sm font-sans z-50`;
+            
+            let colorClass = 'border-slate-850 text-slate-300';
+            let icon = 'info';
+            
+            if (type === 'success') {
+                colorClass = 'border-emerald-500/30 text-emerald-400 bg-emerald-950/20';
+                icon = 'check-circle';
+                playSound('success');
+            } else if (type === 'error') {
+                colorClass = 'border-red-500/30 text-red-400 bg-red-950/20';
+                icon = 'alert-triangle';
+                playSound('beep');
+            } else {
+                playSound('click');
+            }
+
+            toast.innerHTML = `
+                <div class="mt-0.5 ${type === 'success' ? 'text-emerald-450' : type === 'error' ? 'text-red-400' : 'text-slate-450'}">
+                    <i data-lucide="${icon}" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-grow text-left">
+                    <h4 class="font-bold text-sm text-slate-100">${title}</h4>
+                    <p class="text-xs text-slate-400 mt-1">${message}</p>
+                </div>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 5000);
+        }
+
+        /* ================= КАСТОМНЫЙ CONFIRM MODAL ================= */
+        let confirmActionCallback = null;
+
+        function showCustomConfirm(message, callback) {
+            playSound('beep');
+            const modal = document.getElementById('custom-confirm-modal');
+            const text = document.getElementById('confirm-modal-text');
+            
+            text.innerText = message;
+            confirmActionCallback = callback;
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        }
+
+        function hideCustomConfirm() {
+            const modal = document.getElementById('custom-confirm-modal');
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                confirmActionCallback = null;
+            }, 300);
+        }
+
+        document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+            playSound('click');
+            hideCustomConfirm();
+        });
+
+        document.getElementById('confirm-submit-btn').addEventListener('click', () => {
+            if (confirmActionCallback) confirmActionCallback();
+            hideCustomConfirm();
+        });
+
+        /* ================= STREAMING_CHUNK: Processing Auth Forms... --> */
+        /* ================= АВТОРИЗАЦИЯ ================= */
+        function handleAuth(event) {
+            event.preventDefault();
+            const usernameInput = document.getElementById('auth-username').value.trim();
+            const cleanUsername = usernameInput.replace(/[^a-zA-Z0-9_]/g, '');
+
+            if (!cleanUsername) {
+                showToast("Ошибка", "Имя пользователя должно состоять только из латинских букв, цифр и нижних подчеркиваний!", "error");
+                return;
+            }
+            
+            state.currentUser = {
+                username: cleanUsername
+            };
+
+            // Добавляем зарегистрированного пользователя в глобальный пул
+            const existingAccount = state.accounts.find(a => a.username.toLowerCase() === cleanUsername.toLowerCase());
+            if (!existingAccount) {
+                state.accounts.push({
+                    username: cleanUsername,
+                    activity: "Зашел на сайт",
+                    serversCount: 0,
+                    tariff: "Нет тарифа",
+                    chatHistory: [
+                        { sender: "support", text: `Приветствуем Вас на LandHost, ${cleanUsername}! Я Gemini — большая языковая модель от Google, интегрированная как ваш личный ИИ-ассистент техподдержки. Если возникнут вопросы по Java, плагинам или биллингу — задавайте, я помогу! 🌳`, time: getSimpleTime() }
+                    ]
+                });
+            }
+
+            showToast("Успех!", `Вход выполнен! Добро пожаловать, ${cleanUsername}!`, "success");
+
+            document.getElementById('nav-username').innerText = state.currentUser.username;
+            document.getElementById('sidebar-user').innerText = state.currentUser.username;
+            document.getElementById('sftp-user-val').innerText = `u_${cleanUsername.toLowerCase()}_srv`;
+
+            // Скрытый функционал NewFalse
+            if (cleanUsername.toLowerCase() === "newfalse") {
+                document.getElementById('admin-panel-btn-nav').classList.remove('hidden');
+                document.getElementById('admin-panel-btn-sidebar').classList.remove('hidden');
+                showToast("Доступ получен", "Активирована панель Администратора/Слежки!", "success");
+            } else {
+                document.getElementById('admin-panel-btn-nav').classList.add('hidden');
+                document.getElementById('admin-panel-btn-sidebar').classList.add('hidden');
+            }
+
+            // Инициализация чата поддержки
+            initSupportChat();
+            switchView('dashboard');
+        }
+
+        function toggleAuthMode() {
+            state.isRegMode = !state.isRegMode;
+            const title = document.getElementById('auth-title');
+            const subtitle = document.getElementById('auth-subtitle');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const toggleBtn = document.getElementById('auth-toggle-btn');
+            const emailField = document.getElementById('email-field-container');
+
+            if (state.isRegMode) {
+                title.innerText = 'Создать аккаунт';
+                subtitle.innerText = 'Получите доступ к премиальному майнкрафт хостингу!';
+                submitBtn.innerHTML = `<span class="text-slate-950 font-extrabold">Зарегистрироваться</span><i data-lucide="arrow-right" class="w-5 h-5 text-slate-950"></i>`;
+                toggleBtn.innerText = 'Уже исследуете? Войти';
+                emailField.classList.remove('hidden');
+            } else {
+                title.innerText = 'С возвращением!';
+                subtitle.innerText = 'Войдите в панель управления серверами LandHost';
+                submitBtn.innerHTML = `<span class="text-slate-950 font-extrabold">Войти в систему</span><i data-lucide="arrow-right" class="w-5 h-5 text-slate-950"></i>`;
+                toggleBtn.innerText = 'Еще нет аккаунта? Зарегистрироваться';
+                emailField.classList.add('hidden');
+            }
+            lucide.createIcons();
+            playSound('click');
+        }
+
+        function logout() {
+            state.currentUser = null;
+            state.servers = [];
+            showToast("Выход из системы", "Вы успешно вышли из панели.", "info");
+            switchView('auth');
+        }
+
+        /* ================= STREAMING_CHUNK: Managing view layouts... --> */
+        /* ================= РОУТИНГ И ЭКРАНЫ ================= */
+        function switchView(viewId) {
+            playSound('click');
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.add('hidden');
+            document.getElementById('tariffs-section').classList.add('hidden');
+            document.getElementById('payment-section').classList.add('hidden');
+            document.getElementById('server-panel-section').classList.add('hidden');
+            document.getElementById('support-section').classList.add('hidden');
+            document.getElementById('admin-section').classList.add('hidden');
+
+            if (viewId === 'auth') {
+                document.getElementById('auth-section').classList.remove('hidden');
+                document.getElementById('user-nav-status').classList.add('hidden');
+            } else if (viewId === 'dashboard') {
+                document.getElementById('dashboard-section').classList.remove('hidden');
+                document.getElementById('user-nav-status').classList.remove('hidden');
+                updateUserActivity("Просматривает дашборд серверов");
+                renderServers();
+            } else if (viewId === 'tariffs') {
+                document.getElementById('tariffs-section').classList.remove('hidden');
+                document.getElementById('user-nav-status').classList.remove('hidden');
+                updateUserActivity("Выбирает тариф сервера");
+            } else if (viewId === 'payment') {
+                document.getElementById('payment-section').classList.remove('hidden');
+                updateUserActivity("Оформляет подписку");
+            } else if (viewId === 'server-panel') {
+                document.getElementById('server-panel-section').classList.remove('hidden');
+                renderServerPanel();
+            } else if (viewId === 'support') {
+                document.getElementById('support-section').classList.remove('hidden');
+                updateUserActivity("В чате техподдержки");
+                scrollSupportChat();
+            } else if (viewId === 'admin') {
+                document.getElementById('admin-section').classList.remove('hidden');
+                updateUserActivity("Шпионит в панели администратора (ADMIN)");
+                renderAdminUsers();
+                renderAdminSpyChat();
+            }
+        }
+
+        function goToDashboard() {
+            if (state.currentUser) switchView('dashboard');
+        }
+
+        function goToTariffs() {
+            if (state.currentUser) switchView('tariffs');
+        }
+
+        function goToSupport() {
+            if (state.currentUser) switchView('support');
+        }
+
+        function goToAdminPanel() {
+            if (state.currentUser && state.currentUser.username.toLowerCase() === 'newfalse') {
+                switchView('admin');
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Setup Pricing discounts and custom promo codes... --> */
+        /* ================= ТАРИФЫ И КУСТОМИЗАЦИЯ ДОМЕНА ================= */
+        function selectTariff(name, price, cpu, ram, disk) {
+            // Лимит на 1 бесплатный сервер
+            if (name === 'Dirt-Free') {
+                const freeCount = state.servers.filter(s => s.tariff === 'Dirt-Free').length;
+                if (freeCount >= 1) {
+                    showToast("Ограничение", "Вы уже создали максимальное количество бесплатных серверов (Лимит: 1)!", "error");
+                    return;
+                }
+            }
+
+            state.selectedTariff = { name, price, cpu, ram, disk };
+            state.discountPercent = 0;
+            state.appliedPromo = '';
+            
+            const promoInput = document.getElementById('promo-input');
+            if (promoInput) promoInput.value = '';
+            
+            const promoStatus = document.getElementById('promo-status');
+            if (promoStatus) {
+                promoStatus.classList.add('hidden');
+                promoStatus.innerText = '';
+            }
+            
+            updatePriceDisplay();
+            
+            const baseName = `${state.currentUser.username}-${name.toLowerCase().replace('-free', '')}`;
+            document.getElementById('new-server-name').value = baseName;
+            
+            updateDomainPreview(document.getElementById('new-server-name'));
+            switchView('payment');
+        }
+
+        function updatePriceDisplay() {
+            if (!state.selectedTariff) return;
+            
+            const originalPrice = state.selectedTariff.price;
+            const discount = Math.round(originalPrice * (state.discountPercent / 100));
+            const finalPrice = originalPrice - discount;
+            
+            const summaryPriceEl = document.getElementById('summary-tariff-price');
+            const payBtnPriceEl = document.getElementById('pay-btn-price');
+            
+            document.getElementById('summary-tariff-name').innerText = `Тариф "${state.selectedTariff.name}"`;
+            document.getElementById('summary-tariff-specs').innerText = `${state.selectedTariff.cpu} / ${state.selectedTariff.ram} / ${state.selectedTariff.disk}`;
+            
+            if (state.discountPercent > 0) {
+                summaryPriceEl.innerHTML = `
+                    <span class="line-through text-slate-500 text-sm mr-2">${originalPrice}₽</span>
+                    <span class="text-emerald-500 font-extrabold">${finalPrice}₽</span>
+                `;
+            } else {
+                summaryPriceEl.innerText = `${originalPrice}₽`;
+            }
+            
+            payBtnPriceEl.innerText = `${finalPrice}₽`;
+        }
+
+        function applyPromo() {
+            const promoInput = document.getElementById('promo-input');
+            const promoCode = promoInput.value.trim();
+            const promoStatus = document.getElementById('promo-status');
+            
+            if (!promoCode) {
+                showToast("Ошибка", "Введите промокод!", "error");
+                return;
+            }
+            
+            playSound('click');
+            
+            if (promoCode.toLowerCase() === 'land' || promoCode.toLowerCase() === 'hosting') {
+                state.discountPercent = 60;
+                state.appliedPromo = promoCode;
+                
+                promoStatus.className = "text-xs mt-2.5 text-emerald-400 font-semibold flex items-center gap-1.5";
+                promoStatus.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Промокод ${promoCode.toUpperCase()} применен! Скидка 60%`;
+                promoStatus.classList.remove('hidden');
+                
+                updatePriceDisplay();
+                lucide.createIcons();
+                showToast("Успех", "Промокод применен! Скидка 60% активирована", "success");
+            } else {
+                promoStatus.className = "text-xs mt-2.5 text-red-400 font-semibold flex items-center gap-1.5";
+                promoStatus.innerHTML = `<i data-lucide="x" class="w-4 h-4 text-red-400"></i> Неверный промокод!`;
+                promoStatus.classList.remove('hidden');
+                lucide.createIcons();
+                
+                showToast("Ошибка", "Неверный промокод!", "error");
+            }
+        }
+
+        function updateDomainPreview(input) {
+            let sanitized = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+            input.value = sanitized;
+            
+            if (!sanitized) {
+                sanitized = "my-wilderness";
+            }
+            
+            document.getElementById('domain-preview').innerText = `mc.${sanitized}.land`;
+        }
+
+        /* ================= STREAMING_CHUNK: Setup 3D LandPay Credit Card... --> */
+        /* ================= КАРТА И ФОРМА ОПЛАТЫ ================= */
+        function clickFlipCard() {
+            const card = document.getElementById('credit-card');
+            card.classList.toggle('flipped');
+            playSound('click');
+        }
+
+        function flipCard(isBack) {
+            const card = document.getElementById('credit-card');
+            if (isBack) {
+                card.classList.add('flipped');
+            } else {
+                card.classList.remove('flipped');
+            }
+        }
+
+        function formatCardNumber(input) {
+            let value = input.value.replace(/\D/g, '');
+            let formatted = '';
+            for (let i = 0; i < value.length; i++) {
+                if (i > 0 && i % 4 === 0) formatted += ' ';
+                formatted += value[i];
+            }
+            input.value = formatted;
+            document.getElementById('card-display-number').innerText = formatted || '•••• •••• •••• ••••';
+        }
+
+        function formatExpiry(input) {
+            let value = input.value.replace(/\D/g, '');
+            if (value.length > 2) {
+                value = value.substring(0, 2) + '/' + value.substring(2, 4);
+            }
+            input.value = value;
+            document.getElementById('card-display-expiry').innerText = value || 'MM/YY';
+        }
+
+        function syncCvv(input) {
+            document.getElementById('card-display-cvv').innerText = input.value || '***';
+        }
+
+        function syncHolder(input) {
+            document.getElementById('card-display-holder').innerText = input.value.toUpperCase() || 'LAND EXPLORER';
+        }
+
+        function processPayment(event) {
+            event.preventDefault();
+            const payBtn = document.getElementById('pay-btn');
+            const originalText = payBtn.innerHTML;
+
+            payBtn.disabled = true;
+            payBtn.innerHTML = `
+                <svg class="animate-spin h-5 w-5 mr-3 text-slate-950 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Выделение IP контейнера...</span>
+            `;
+
+            setTimeout(() => {
+                payBtn.disabled = false;
+                payBtn.innerHTML = originalText;
+                executeServerCreation();
+            }, 1800);
+        }
+
+        /* ================= STREAMING_CHUNK: Setup Initial server configurations... --> */
+        /* ================= СОЗДАНИЕ ИНСТАНСА СЕРВЕРА ================= */
+        function executeServerCreation() {
+            const rawName = document.getElementById('new-server-name').value || 'my-wilderness';
+            const serverName = rawName.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'my-wilderness';
+            const serverId = 'srv_' + Math.random().toString(36).substr(2, 9);
+            const serverDomain = `mc.${serverName}.land`;
+            
+            const newServer = {
+                id: serverId,
+                name: serverName,
+                tariff: state.selectedTariff.name,
+                specs: state.selectedTariff,
+                ip: serverDomain,
+                status: 'OFFLINE'
+            };
+
+            // Инициализация файлов
+            state.serverFiles[serverId] = {
+                'server.properties': `# Minecraft server properties
+difficulty=normal
+pvp=true
+max-players=${state.selectedTariff.name === 'Dirt-Free' ? 5 : state.selectedTariff.name === 'Stone-Premium' ? 15 : state.selectedTariff.name === 'Iron-Core' ? 50 : 200}
+online-mode=false
+motd=\\u00a7a\\u26a1 Welcome to ${serverName} \\u00a7f- Powered by LandHost
+level-name=world
+spawn-monsters=true`,
+                'whitelist.json': `[
+  {
+    "uuid": "205e83c3-61a5-4876-b333-e40dfbe9fb75",
+    "name": "Steve"
+  }
+]`,
+                'spigot.yml': `# Spigot Configuration
+settings:
+  bungeecord: false
+  restart-on-crash: true`
+            };
+
+            state.serverConsoleLogs[serverId] = [
+                `[00:00:00 INFO]: LandHost Cloud Panel v3.0 initialized.`,
+                `[00:00:00 INFO]: Virtual core limits: ${state.selectedTariff.cpu}. Memory: ${state.selectedTariff.ram}.`,
+                `[00:00:00 INFO]: Active sub-domain allocated: ${serverDomain}`,
+                `[00:00:00 INFO]: Status: OFFLINE. Нажмите кнопку "СТАРТ" для запуска.`
+            ];
+
+            state.serverPlayers[serverId] = [];
+            state.serverBackups[serverId] = [];
+            state.serverDatabases[serverId] = null;
+            state.installedPlugins[serverId] = [];
+
+            state.servers.push(newServer);
+
+            // Обновляем данные в админ-профиле
+            const account = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+            if (account) {
+                account.serversCount = state.servers.length;
+                account.tariff = `${state.selectedTariff.name} (${state.selectedTariff.ram})`;
+            }
+
+            showToast("Сервер создан!", `Выделенный домен: ${serverDomain}`, "success");
+            updateUserActivity(`Создал сервер ${serverName}`);
+
+            // Сброс формы оплаты
+            document.getElementById('card-input-number').value = '';
+            document.getElementById('card-input-expiry').value = '';
+            document.getElementById('card-input-cvv').value = '';
+            document.getElementById('card-input-holder').value = '';
+            document.getElementById('card-display-number').innerText = '•••• •••• •••• ••••';
+            document.getElementById('card-display-expiry').innerText = 'MM/YY';
+            document.getElementById('card-display-cvv').innerText = '***';
+            document.getElementById('card-display-holder').innerText = 'LAND EXPLORER';
+
+            switchView('dashboard');
+        }
+
+        /* ================= STREAMING_CHUNK: Processing Active Servers Render... --> */
+        /* ================= ОТРИСОВКА СЕРВЕРОВ НА ДАШБОРДЕ ================= */
+        function renderServers() {
+            const listContainer = document.getElementById('servers-list');
+            const noServers = document.getElementById('no-servers-state');
+
+            listContainer.innerHTML = '';
+
+            if (state.servers.length === 0) {
+                noServers.classList.remove('hidden');
+                return;
+            }
+
+            noServers.classList.add('hidden');
+
+            state.servers.forEach(srv => {
+                const item = document.createElement('div');
+                item.className = "bg-slate-950 border border-slate-900 rounded-2xl p-6 hover:border-emerald-500/20 transition-all duration-300 relative overflow-hidden group flex flex-col justify-between";
+                
+                let badgeColor = srv.status === 'ONLINE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20';
+                if (srv.status === 'STARTING' || srv.status === 'REBOOTING') {
+                    badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20 animate-pulse';
+                }
+
+                item.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full ${srv.status === 'ONLINE' ? 'bg-emerald-400 pulse-online' : 'bg-red-500'}"></span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${badgeColor}">${srv.status}</span>
+                            </div>
+                            <span class="text-xs text-slate-500 font-mono">${srv.tariff}</span>
+                        </div>
+
+                        <h3 class="text-lg font-bold text-white group-hover:text-emerald-400 transition mb-1 truncate">${srv.name}</h3>
+                        <p class="text-xs text-slate-500 font-mono mb-4 selection:bg-emerald-500 selection:text-slate-950">${srv.ip}</p>
+                    </div>
+
+                    <div class="flex justify-between items-center pt-4 border-t border-slate-900">
+                        <div class="text-[10px] text-slate-400 font-mono">
+                            RAM: <span class="text-emerald-400 font-semibold">${srv.specs.ram}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="deleteServer('${srv.id}', event)" class="hover:text-rose-400 text-slate-500 transition font-bold px-3 py-2 text-xs">Удалить</button>
+                            <button onclick="manageServer('${srv.id}')" class="bg-slate-900 hover:bg-emerald-500 hover:text-slate-950 text-slate-300 font-bold px-4 py-2 rounded-xl text-xs border border-slate-800 hover:border-emerald-400 transition duration-200">
+                                Консоль
+                            </button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function manageServer(id) {
+            state.activeServerId = id;
+            updateUserActivity("Управляет сервером");
+            switchView('server-panel');
+        }
+
+        function deleteServer(id, event) {
+            event.stopPropagation();
+            showCustomConfirm("Вы действительно хотите стереть этот мир? Все блоки и конфигурации будут удалены безвозвратно!", () => {
+                state.servers = state.servers.filter(s => s.id !== id);
+                if (state.activeServerId === id) state.activeServerId = null;
+                showToast("Сервер удален", "Инстанс полностью стерт с ноды.", "info");
+                
+                const account = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+                if (account) {
+                    account.serversCount = state.servers.length;
+                }
+
+                renderServers();
+            });
+        }
+
+        function renderServerPanel() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv) return;
+
+            document.getElementById('panel-server-name').innerText = srv.name;
+            document.getElementById('panel-server-ip').innerText = srv.ip;
+            document.getElementById('stat-active-tariff').innerText = `Тариф: ${srv.tariff} (${srv.specs.ram})`;
+
+            updateStatusUI(srv.status);
+            updateLiveStatsUI(srv.status);
+
+            const logsBox = document.getElementById('console-logs');
+            logsBox.innerHTML = '';
+            const logs = state.serverConsoleLogs[srv.id] || [];
+            logs.forEach(log => {
+                const line = document.createElement('div');
+                line.className = 'py-0.5 leading-relaxed font-mono text-[11px] text-left';
+                line.innerText = log;
+                logsBox.appendChild(line);
+            });
+            logsBox.scrollTop = logsBox.scrollHeight;
+
+            switchTab('console');
+        }
+
+        function copyIp() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv) return;
+
+            const temp = document.createElement('input');
+            temp.value = srv.ip;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            showToast("Скопировано!", `Игровой домен ${srv.ip} скопирован в буфер.`, "info");
+        }
+
+        /* ================= STREAMING_CHUNK: Processing Control Status Buttons UI... --> */
+        /* ================= ОБНОВЛЕНИЕ КНОПОК ПИТАНИЯ UI ================= */
+        function updateStatusUI(status) {
+            const ind = document.getElementById('status-indicator');
+            const txt = document.getElementById('status-text');
+            const btnStart = document.getElementById('btn-start');
+            const btnRestart = document.getElementById('btn-restart');
+            const btnStop = document.getElementById('btn-stop');
+            const btnKill = document.getElementById('btn-kill');
+
+            txt.innerText = status;
+
+            if (status === 'ONLINE') {
+                ind.className = "w-3.5 h-3.5 rounded-full bg-emerald-500 pulse-online";
+                txt.className = "text-xs font-bold text-emerald-400 uppercase tracking-wider font-mono";
+                btnStart.classList.add('hidden');
+                btnRestart.classList.remove('hidden');
+                btnStop.classList.remove('hidden');
+                btnKill.classList.remove('hidden');
+                document.getElementById('boot-progress-container').classList.add('hidden');
+            } else if (status === 'STARTING') {
+                ind.className = "w-3.5 h-3.5 rounded-full bg-amber-500 animate-pulse";
+                txt.className = "text-xs font-bold text-amber-500 uppercase tracking-wider font-mono";
+                btnStart.classList.add('hidden');
+                btnRestart.classList.add('hidden');
+                btnStop.classList.remove('hidden');
+                btnKill.classList.remove('hidden');
+                document.getElementById('boot-progress-container').classList.remove('hidden');
+            } else if (status === 'REBOOTING') {
+                ind.className = "w-3.5 h-3.5 rounded-full bg-amber-500 animate-pulse";
+                txt.className = "text-xs font-bold text-amber-500 uppercase tracking-wider font-mono";
+                btnStart.classList.add('hidden');
+                btnRestart.classList.add('hidden');
+                btnStop.classList.remove('hidden');
+                btnKill.classList.remove('hidden');
+                document.getElementById('boot-progress-container').classList.add('hidden');
+            } else {
+                ind.className = "w-3.5 h-3.5 rounded-full bg-red-500";
+                txt.className = "text-xs font-bold text-slate-400 uppercase tracking-wider font-mono";
+                btnStart.classList.remove('hidden');
+                btnRestart.classList.add('hidden');
+                btnStop.classList.add('hidden');
+                btnKill.classList.add('hidden');
+                document.getElementById('boot-progress-container').classList.add('hidden');
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Connecting telemetry loop parameters... --> */
+        /* ================= ТЕЛЕМЕТРИЯ И СТАТИСТИКА ================= */
+        function updateLiveStatsUI(status) {
+            const cpuVal = document.getElementById('stat-cpu-val');
+            const cpuBar = document.getElementById('stat-cpu-bar');
+            const ramVal = document.getElementById('stat-ram-val');
+            const ramBar = document.getElementById('stat-ram-bar');
+            const plVal = document.getElementById('stat-players-val');
+            const plBar = document.getElementById('stat-players-bar');
+            const tpsVal = document.getElementById('stat-tps-val');
+            const tpsBar = document.getElementById('stat-tps-bar');
+
+            if (state.statsIntervals[state.activeServerId]) {
+                clearInterval(state.statsIntervals[state.activeServerId]);
+                delete state.statsIntervals[state.activeServerId];
+            }
+
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv) return;
+
+            let maxRamMB = 4096;
+            if (srv.tariff === 'Stone-Premium') maxRamMB = 6144;
+            else if (srv.tariff === 'Iron-Core') maxRamMB = 8192;
+            else if (srv.tariff === 'Bedrock-Ultra') maxRamMB = 16384;
+
+            const maxPlayers = srv.specs.name === 'Dirt-Free' ? 5 : srv.specs.name === 'Stone-Premium' ? 15 : srv.specs.name === 'Iron-Core' ? 50 : 200;
+
+            if (status !== 'ONLINE') {
+                cpuVal.innerText = "0%";
+                cpuBar.style.width = "0%";
+                ramVal.innerText = `0 / ${maxRamMB} MB`;
+                ramBar.style.width = "0%";
+                plVal.innerText = `0 / ${maxPlayers}`;
+                plBar.style.width = "0%";
+                tpsVal.innerText = "0.00";
+                tpsBar.style.width = "0%";
+                return;
+            }
+
+            const updateStats = () => {
+                const activeSrv = state.servers.find(s => s.id === state.activeServerId);
+                if (!activeSrv || activeSrv.status !== 'ONLINE') return;
+
+                const currentPlayersCount = state.serverPlayers[activeSrv.id] ? state.serverPlayers[activeSrv.id].length : 0;
+                
+                const baseCpu = 4 + (currentPlayersCount * 7);
+                const randomCpu = Math.floor(baseCpu + (Math.random() * 8 - 4));
+                const finalCpu = Math.max(2, Math.min(99, randomCpu));
+
+                const baseRam = 1100 + (currentPlayersCount * 280);
+                const randomRam = Math.floor(baseRam + (Math.random() * 60 - 30));
+                const finalRam = Math.max(300, Math.min(maxRamMB - 50, randomRam));
+                const ramPercent = Math.floor((finalRam / maxRamMB) * 100);
+
+                const finalTps = (19.88 + (Math.random() * 0.11)).toFixed(2);
+                const tpsPercent = Math.floor((finalTps / 20.0) * 100);
+
+                cpuVal.innerText = `${finalCpu}%`;
+                cpuBar.style.width = `${finalCpu}%`;
+
+                ramVal.innerText = `${finalRam} / ${maxRamMB} MB`;
+                ramBar.style.width = `${ramPercent}%`;
+
+                plVal.innerText = `${currentPlayersCount} / ${maxPlayers}`;
+                plBar.style.width = `${Math.floor((currentPlayersCount / maxPlayers) * 100)}%`;
+
+                tpsVal.innerText = finalTps;
+                tpsBar.style.width = `${tpsPercent}%`;
+            };
+
+            updateStats();
+            state.statsIntervals[srv.id] = setInterval(updateStats, 2000);
+        }
+
+        function appendConsole(message) {
+            const logsBox = document.getElementById('console-logs');
+            if (!logsBox) return;
+            const line = document.createElement('div');
+            line.className = 'py-0.5 leading-relaxed font-mono text-[11px] text-left';
+            line.innerText = message;
+            logsBox.appendChild(line);
+            logsBox.scrollTop = logsBox.scrollHeight;
+
+            if (state.activeServerId && state.serverConsoleLogs[state.activeServerId]) {
+                state.serverConsoleLogs[state.activeServerId].push(message);
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Simulating 15-second Minecraft Boot sequence... --> */
+        /* ================= ГИПЕРРЕАЛИСТИЧНЫЙ ДОЛГИЙ ЗАПУСК СЕРВЕРА ================= */
+        function startServer() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv || srv.status !== 'OFFLINE') return;
+
+            srv.status = 'STARTING';
+            updateStatusUI('STARTING');
+            renderServers();
+            playSound('click');
+
+            const pBar = document.getElementById('boot-progress-bar');
+            pBar.style.width = "0%";
+
+            // Хронология загрузки (15 секунд общего времени для правдоподобности)
+            const bootSequence = [
+                { prg: 5, time: 0, text: `[${getTimestamp()} INFO]: Создание новой изолированной JVM-песочницы на LandNode-12...` },
+                { prg: 15, time: 1500, text: `[${getTimestamp()} INFO]: Выделение системного пула памяти (Xms: 1024MB, Xmx: ${srv.specs.ram})...` },
+                { prg: 30, time: 3000, text: `[${getTimestamp()} INFO]: Монтирование секторов твердотельного диска NVMe SSD (Выделено: ${srv.specs.disk})...` },
+                { prg: 45, time: 5000, text: `[${getTimestamp()} INFO]: Подготовка виртуальной среды Java Runtime Environment (Java 21 Oracle Corp.)...` },
+                { prg: 60, time: 6800, text: `[${getTimestamp()} INFO]: Запуск Minecraft-контейнера через ядро Paper/Purpur версии 1.21...` },
+                { prg: 75, time: 8800, text: `[${getTimestamp()} INFO]: Чтение файла server.properties. Настройка портов, PvP и режима игры.` },
+                { prg: 85, time: 10500, text: `[${getTimestamp()} INFO]: Инициализация алгоритмов LandShield для отражения DDoS-атак на порт 25565...` },
+                { prg: 92, time: 12000, text: `[${getTimestamp()} INFO]: Генерация спавн-регионов мира 'world' (Overworld, Nether, End) - 100% выполнено.` },
+                { prg: 97, time: 13500, text: `[${getTimestamp()} INFO]: Запуск смонтированных JAR-плагинов в папке /plugins/...` },
+                { prg: 100, time: 15000, text: `[${getTimestamp()} INFO]: Done! Сервер успешно запущен. Подключение по адресу: ${srv.ip}` }
+            ];
+
+            updateUserActivity(`Запускает сервер ${srv.name}`);
+
+            bootSequence.forEach(step => {
+                setTimeout(() => {
+                    // Проверяем, не выключил ли пользователь запуск экстренно во время загрузки
+                    const currentSrv = state.servers.find(s => s.id === srv.id);
+                    if (!currentSrv || currentSrv.status !== 'STARTING') return;
+
+                    appendConsole(step.text);
+                    pBar.style.width = `${step.prg}%`;
+
+                    if (step.prg === 100) {
+                        currentSrv.status = 'ONLINE';
+                        updateStatusUI('ONLINE');
+                        updateLiveStatsUI('ONLINE');
+                        renderServers();
+                        showToast("Сервер запущен!", `Адрес: ${currentSrv.ip}`, "success");
+                        startPlayerJoinSimulator(currentSrv.id);
+                        updateUserActivity(`Сервер ${currentSrv.name} запущен (ONLINE)`);
+                    }
+                }, step.time);
+            });
+        }
+
+        function stopServer() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv || srv.status === 'OFFLINE') return;
+
+            srv.status = 'OFFLINE';
+            updateStatusUI('OFFLINE');
+            updateLiveStatsUI('OFFLINE');
+            renderServers();
+            playSound('beep');
+
+            stopPlayerJoinSimulator(srv.id);
+
+            appendConsole(`[${getTimestamp()} INFO]: Saving worlds and stopping instance...`);
+            appendConsole(`[${getTimestamp()} INFO]: Connection closed. Safe state reached.`);
+            updateUserActivity(`Остановил сервер ${srv.name}`);
+        }
+
+        function restartServer() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv || srv.status !== 'ONLINE') return;
+
+            srv.status = 'REBOOTING';
+            updateStatusUI('REBOOTING');
+            updateLiveStatsUI('REBOOTING');
+            renderServers();
+            playSound('click');
+
+            stopPlayerJoinSimulator(srv.id);
+
+            appendConsole(`[${getTimestamp()} INFO]: Saving worlds...`);
+            appendConsole(`[${getTimestamp()} INFO]: Safe restart started.`);
+            updateUserActivity(`Перезагружает сервер ${srv.name}`);
+
+            setTimeout(() => {
+                appendConsole(`[${getTimestamp()} INFO]: Done! Reboot finished.`);
+                srv.status = 'ONLINE';
+                updateStatusUI('ONLINE');
+                updateLiveStatsUI('ONLINE');
+                renderServers();
+                startPlayerJoinSimulator(srv.id);
+                showToast("Перезагрузка завершена", "Сервер снова активен!", "success");
+                updateUserActivity(`Сервер ${srv.name} успешно перезапущен`);
+            }, 1800);
+        }
+
+        function killServer() {
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (!srv || srv.status === 'OFFLINE') return;
+
+            srv.status = 'OFFLINE';
+            updateStatusUI('OFFLINE');
+            updateLiveStatsUI('OFFLINE');
+            renderServers();
+            playSound('beep');
+
+            stopPlayerJoinSimulator(srv.id);
+
+            appendConsole(`[${getTimestamp()} FATAL]: Process killed instantly by panel administrator request.`);
+            appendConsole(`[${getTimestamp()} INFO]: Instance offline.`);
+            showToast("Процесс Убит", "Сервер был экстренно завершен.", "error");
+            updateUserActivity(`Убил процесс сервера ${srv.name}`);
+        }
+
+        function reinstallServer() {
+            showCustomConfirm("Внимание! Переустановка полностью удалит все ваши файлы, плагины и базы данных. Это действие нельзя отменить!", () => {
+                const srv = state.servers.find(s => s.id === state.activeServerId);
+                if (!srv) return;
+
+                stopServer();
+                appendConsole(`[${getTimestamp()} INFO]: Clean reinstall started...`);
+                appendConsole(`[${getTimestamp()} INFO]: Formatting file sectors...`);
+                updateUserActivity(`Переустанавливает сервер ${srv.name}`);
+                
+                setTimeout(() => {
+                    state.serverFiles[srv.id]['server.properties'] = `# Minecraft server properties\npvp=true\nonline-mode=false`;
+                    state.installedPlugins[srv.id] = [];
+                    state.serverPlayers[srv.id] = [];
+                    state.serverBackups[srv.id] = [];
+                    state.serverDatabases[srv.id] = null;
+
+                    appendConsole(`[${getTimestamp()} INFO]: Clean install done. Ready for launch.`);
+                    showToast("Переустановлено!", "Ваш сервер был переустановлен.", "success");
+                    renderServerPanel();
+                }, 1500);
+            });
+        }
+
+        /* ================= STREAMING_CHUNK: Setup Player Simulation Pool... --> */
+        /* ================= СИМУЛЯТОР ИГРОКОВ (Traffic Simulation) ================= */
+        const namesPool = ["Notch", "Grumm", "Dinnerbone", "Steve", "Alex", "Steve_Pro", "Alex_Gamer", "Herobrine"];
+
+        function togglePlayerSimulation() {
+            state.simulatePlayers = !state.simulatePlayers;
+            const btn = document.getElementById('toggle-simulation-btn');
+            playSound('click');
+
+            if (state.simulatePlayers) {
+                btn.innerText = 'ВКЛ';
+                btn.className = "bg-emerald-500 hover:bg-emerald-600 text-xs font-bold py-1 px-3 rounded-lg text-slate-950 transition";
+                showToast("Симуляция запущен", "Игроки начнут заходить на сервер!", "info");
+                
+                const srv = state.servers.find(s => s.id === state.activeServerId);
+                if (srv && srv.status === 'ONLINE') {
+                    startPlayerJoinSimulator(srv.id);
+                }
+            } else {
+                btn.innerText = 'ВЫКЛ';
+                btn.className = "bg-slate-800 hover:bg-slate-700 text-xs font-bold py-1 px-3 rounded-lg border border-slate-700 text-slate-400 transition";
+                showToast("Симуляция остановлена", "Вход игроков прекращен.", "info");
+                
+                if (state.activeServerId) {
+                    stopPlayerJoinSimulator(state.activeServerId);
+                    state.serverPlayers[state.activeServerId] = [];
+                    renderPlayersTab();
+                }
+            }
+        }
+
+        function startPlayerJoinSimulator(serverId) {
+            if (state.consoleIntervals[serverId]) clearInterval(state.consoleIntervals[serverId]);
+            if (!state.simulatePlayers) return;
+
+            state.consoleIntervals[serverId] = setInterval(() => {
+                const srv = state.servers.find(s => s.id === serverId);
+                if (!srv || srv.status !== 'ONLINE') return;
+
+                let players = state.serverPlayers[serverId] || [];
+                const max = srv.specs.name === 'Dirt-Free' ? 5 : srv.specs.name === 'Stone-Premium' ? 15 : srv.specs.name === 'Iron-Core' ? 50 : 200;
+
+                const roll = Math.random();
+
+                if (roll < 0.4 && players.length < max) {
+                    const unused = namesPool.filter(n => !players.some(p => p.username === n));
+                    if (unused.length > 0) {
+                        const newName = unused[Math.floor(Math.random() * unused.length)];
+                        
+                        if (state.whitelistEnabled && !state.whitelistedPlayers.includes(newName)) {
+                            appendConsole(`[${getTimestamp()} INFO]: ${newName} was disconnected: You are not whitelisted on this server!`);
+                        } else {
+                            players.push({ username: newName, isOp: false });
+                            state.serverPlayers[serverId] = players;
+                            appendConsole(`[${getTimestamp()} INFO]: ${newName}[/127.0.0.1:25565] logged in with entity id ${Math.floor(Math.random() * 500)}`);
+                        }
+                    }
+                } else if (roll < 0.65 && players.length > 0) {
+                    const idx = Math.floor(Math.random() * players.length);
+                    const left = players[idx];
+                    players.splice(idx, 1);
+                    state.serverPlayers[serverId] = players;
+                    appendConsole(`[${getTimestamp()} INFO]: ${left.username} left the game.`);
+                } else if (players.length > 0) {
+                    const chatPhrases = ["Проверяю плагины", "Всем привет!", "Отличный хостинг!", "Как настроить пермы?", "У кого есть железо?"];
+                    const pl = players[Math.floor(Math.random() * players.length)];
+                    const ph = chatPhrases[Math.floor(Math.random() * chatPhrases.length)];
+                    appendConsole(`[${getTimestamp()} INFO]: <${pl.username}> ${ph}`);
+                }
+
+                if (state.activeServerId === serverId) {
+                    renderPlayersTab();
+                }
+            }, 6000);
+        }
+
+        function stopPlayerJoinSimulator(serverId) {
+            if (state.consoleIntervals[serverId]) {
+                clearInterval(state.consoleIntervals[serverId]);
+                delete state.consoleIntervals[serverId];
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Setup Whitelisted Players... --> */
+        /* ================= ВАЙТЛИСТ И ЕГО УПРАВЛЕНИЕ ================= */
+        function toggleWhitelist() {
+            state.whitelistEnabled = !state.whitelistEnabled;
+            const btn = document.getElementById('toggle-whitelist-btn');
+            playSound('click');
+
+            if (state.whitelistEnabled) {
+                btn.innerText = 'ВКЛ';
+                btn.className = "bg-emerald-500 hover:bg-emerald-600 text-xs font-bold py-1 px-3 rounded-lg text-slate-950 transition";
+                appendConsole(`[${getTimestamp()} INFO]: White list is now enabled`);
+                
+                if (state.activeServerId) {
+                    let players = state.serverPlayers[state.activeServerId] || [];
+                    const filtered = players.filter(p => state.whitelistedPlayers.includes(p.username));
+                    const kickedCount = players.length - filtered.length;
+                    
+                    if (kickedCount > 0) {
+                        appendConsole(`[${getTimestamp()} INFO]: Kicked ${kickedCount} non-whitelisted players.`);
+                    }
+                    state.serverPlayers[state.activeServerId] = filtered;
+                    renderPlayersTab();
+                }
+            } else {
+                btn.innerText = 'ВЫКЛ';
+                btn.className = "bg-red-500/15 text-red-450 hover:bg-red-500/25 text-xs font-bold py-1 px-3 rounded-lg border border-red-500/20 transition";
+                appendConsole(`[${getTimestamp()} INFO]: White list is now disabled`);
+            }
+        }
+
+        function renderPlayersTab() {
+            const container = document.getElementById('players-list-container');
+            const placeholder = document.getElementById('no-players-online');
+            const players = state.serverPlayers[state.activeServerId] || [];
+
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (players.length === 0) {
+                placeholder.classList.remove('hidden');
+            } else {
+                placeholder.classList.add('hidden');
+                players.forEach(p => {
+                    const el = document.createElement('div');
+                    el.className = "bg-slate-900/60 p-3 rounded-xl border border-slate-900 flex items-center justify-between";
+                    el.innerHTML = `
+                        <div class="flex items-center gap-3 font-sans">
+                            <i data-lucide="user" class="w-4 h-4 text-emerald-400"></i>
+                            <div>
+                                <span class="text-xs font-bold font-mono text-white">${p.username}</span>
+                                ${p.isOp ? `<span class="bg-red-500/10 text-red-400 text-[8px] font-bold px-1.5 py-0.5 rounded border border-red-500/20 ml-2">ADMIN</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex gap-2 font-sans">
+                            <button onclick="togglePlayerOp('${p.username}', ${p.isOp})" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded text-[10px] font-mono">${p.isOp ? 'Снять OP' : 'Выдать OP'}</button>
+                            <button onclick="kickPlayer('${p.username}')" class="bg-red-500/10 hover:bg-red-500 text-red-400 px-2 py-1 rounded text-[10px]">Кик</button>
+                        </div>
+                    `;
+                    container.appendChild(el);
+                });
+            }
+
+            const wlContainer = document.getElementById('whitelist-players-container');
+            wlContainer.innerHTML = '';
+            state.whitelistedPlayers.forEach(name => {
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between bg-slate-900/40 px-3 py-1.5 rounded-lg border border-slate-900 text-xs font-mono";
+                row.innerHTML = `
+                    <span>${name}</span>
+                    <button onclick="removePlayerFromWhitelist('${name}')" class="text-red-400 hover:text-red-300 transition">&times;</button>
+                `;
+                wlContainer.appendChild(row);
+            });
+
+            lucide.createIcons();
+        }
+
+        function addPlayerToWhitelist(event) {
+            event.preventDefault();
+            const input = document.getElementById('whitelist-player-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            if (!state.whitelistedPlayers.includes(name)) {
+                state.whitelistedPlayers.push(name);
+                appendConsole(`[${getTimestamp()} INFO]: Added ${name} to white list`);
+            }
+            input.value = '';
+            renderPlayersTab();
+        }
+
+        function removePlayerFromWhitelist(name) {
+            state.whitelistedPlayers = state.whitelistedPlayers.filter(n => n !== name);
+            appendConsole(`[${getTimestamp()} INFO]: Removed ${name} from white list`);
+            renderPlayersTab();
+        }
+
+        function togglePlayerOp(username, isOp) {
+            const players = state.serverPlayers[state.activeServerId] || [];
+            const p = players.find(x => x.username === username);
+            if (p) {
+                p.isOp = !isOp;
+                appendConsole(`[${getTimestamp()} INFO]: ${p.isOp ? 'Opped' : 'De-opped'} ${username}`);
+            }
+            renderPlayersTab();
+        }
+
+        function kickPlayer(username) {
+            let players = state.serverPlayers[state.activeServerId] || [];
+            state.serverPlayers[state.activeServerId] = players.filter(x => x.username !== username);
+            appendConsole(`[${getTimestamp()} INFO]: Kicked ${username} by admin request.`);
+            renderPlayersTab();
+        }
+
+        /* ================= STREAMING_CHUNK: Setup terminal command executor... --> */
+        /* ================= ОБРАБОТКА ВВОДА КОМАНД СЕРВЕРА ================= */
+        function executeCommand(event) {
+            event.preventDefault();
+            const input = document.getElementById('console-input');
+            const cmd = input.value.trim();
+            if (!cmd) return;
+
+            appendConsole(`&gt; ${cmd}`);
+            input.value = '';
+            playSound('click');
+
+            const srv = state.servers.find(s => s.id === state.activeServerId);
+            if (srv.status !== 'ONLINE') {
+                appendConsole(`[${getTimestamp()} ERROR]: Команда не может быть выполнена: инстанс находится в офлайн режиме.`);
+                return;
+            }
+
+            setTimeout(() => {
+                const parts = cmd.split(' ');
+                const command = parts[0].toLowerCase();
+
+                if (command === '/help') {
+                    appendConsole(`[${getTimestamp()} INFO]: Доступные консольные команды:`);
+                    appendConsole(` - /op &lt;имя&gt; : Выдать оператора игроку`);
+                    appendConsole(` - /deop &lt;имя&gt; : Забрать оператора`);
+                    appendConsole(` - /kick &lt;имя&gt; : Выгнать игрока`);
+                    appendConsole(` - /say &lt;текст&gt; : Отправить сообщение в глобальный чат`);
+                    appendConsole(` - /tps : Вывести информацию о загруженности`);
+                } else if (command === '/op' && parts[1]) {
+                    const pl = parts[1];
+                    appendConsole(`[${getTimestamp()} INFO]: Made ${pl} a server operator`);
+                } else if (command === '/kick' && parts[1]) {
+                    kickPlayer(parts[1]);
+                } else if (command === '/say' && parts[1]) {
+                    appendConsole(`[${getTimestamp()} INFO]: [Server] ${parts.slice(1).join(' ')}`);
+                } else if (command === '/tps') {
+                    appendConsole(`[${getTimestamp()} INFO]: Current TPS: 19.98. Memory usage: 48%.`);
+                } else {
+                    appendConsole(`[${getTimestamp()} WARN]: Неизвестная команда или некорректные параметры.`);
+                }
+            }, 200);
+        }
+
+        function getTimestamp() {
+            const now = new Date();
+            const pad = (num) => String(num).padStart(2, '0');
+            return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        }
+
+        /* ================= STREAMING_CHUNK: Setup configuration text editor... --> */
+        /* ================= РЕДАКТОР ФАЙЛОВ И КОНФИГОВ ================= */
+        function openFileInEditor(filename) {
+            playSound('click');
+            state.currentEditingFile = filename;
+
+            const files = ['server.properties', 'whitelist.json', 'spigot.yml'];
+            files.forEach(f => {
+                const item = document.getElementById(`file-item-${f.replace('.', '-')}`);
+                if (f === filename) {
+                    item.className = "w-full text-left px-3 py-2 rounded-lg text-emerald-400 font-semibold text-xs transition bg-slate-900 border border-slate-800";
+                } else {
+                    item.className = "w-full text-left px-3 py-2 rounded-lg text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition flex items-center gap-2";
+                }
+            });
+
+            document.getElementById('editor-filename').innerText = filename;
+            const content = state.serverFiles[state.activeServerId][filename] || '';
+            document.getElementById('file-editor-area').value = content;
+            updateUserActivity(`Редактирует файл ${filename}`);
+        }
+
+        function saveFileFromEditor() {
+            const txt = document.getElementById('file-editor-area').value;
+            state.serverFiles[state.activeServerId][state.currentEditingFile] = txt;
+
+            playSound('success');
+            showToast("Сохранено!", `Файл ${state.currentEditingFile} успешно обновлен.`, "success");
+            appendConsole(`[${getTimestamp()} INFO]: Configuration file ${state.currentEditingFile} reloaded.`);
+            updateUserActivity(`Сохранил изменения в ${state.currentEditingFile}`);
+        }
+
+        function triggerFileDownload() {
+            const text = state.serverFiles[state.activeServerId][state.currentEditingFile] || '';
+            const blob = new Blob([text], { type: 'text/plain' });
+            const anchor = document.createElement('a');
+            anchor.download = state.currentEditingFile;
+            anchor.href = window.URL.createObjectURL(blob);
+            anchor.click();
+            showToast("Скачивание", `Запущено сохранение файла ${state.currentEditingFile}`, "info");
+        }
+
+        /* ================= STREAMING_CHUNK: Connect AI Gemini translation endpoint... --> */
+        /* ================= ИИ-ПЕРЕВОДЧИК КОНФИГОВ / MOTD ================= */
+        async function runAiTranslation() {
+            const inputVal = document.getElementById('translate-input').value.trim();
+            const outputArea = document.getElementById('translate-output');
+            const direction = document.getElementById('translate-direction').value;
+            const loader = document.getElementById('translator-loader');
+
+            if (!inputVal) {
+                showToast("Ошибка", "Текстовое поле пустое!", "error");
+                return;
+            }
+
+            playSound('click');
+            loader.classList.remove('hidden');
+            outputArea.value = '';
+
+            try {
+                const targetLang = direction === 'en-ru' ? 'русский' : 'английский';
+                const translationPrompt = `Ты профессиональный локализатор и переводчик конфигурационных файлов и MOTD для серверов Minecraft.
+Твоя задача — перевести следующий текст на ${targetLang}.
+ОБЯЗАТЕЛЬНЫЕ ТРЕБОВАНИЯ:
+1. Сохраняй неизменными все цветовые знаки параграфа и форматирования Minecraft вроде §a, §l, §b, &f, &d.
+2. Сохраняй структуру YAML/JSON ключей, если переводишь конфигурационный файл (переводи только значения строк).
+3. Переведи максимально точно, используя устоявшийся игровой сленг майнкрафта.
+4. Выводи ТОЛЬКО готовый результат перевода, без пояснений и оберток markdown.
+
+Текст для перевода:
+${inputVal}`;
+
+                const apiKey = ""; // Canvas Runtime автоматически инжектирует ключ в fetch
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: translationPrompt }] }]
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const translatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (translatedText) {
+                    outputArea.value = translatedText.trim();
+                    showToast("Перевод выполнен!", "ИИ успешно обработал ваш текст.", "success");
+                } else {
+                    throw new Error("Empty model response");
+                }
+            } catch (err) {
+                console.error("AI Translation Error: ", err);
+                outputArea.value = "[Ошибка перевода: Проверьте ваше сетевое подключение или повторите попытку позже]";
+                showToast("Сбой перевода", "Не удалось связаться с сервером ИИ.", "error");
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function copyTranslationResult() {
+            const outputArea = document.getElementById('translate-output');
+            if (!outputArea.value) {
+                showToast("Ошибка", "Нечего копировать!", "error");
+                return;
+            }
+            outputArea.select();
+            document.execCommand('copy');
+            showToast("Скопировано!", "Результат перевода сохранен в буфер обмена.", "success");
+        }
+
+        /* ================= STREAMING_CHUNK: Managing backup tarballs... --> */
+        /* ================= РЕЗЕРВНЫЕ КОПИИ (БЭКАПЫ) ================= */
+        function createBackup() {
+            const list = state.serverBackups[state.activeServerId] || [];
+            const bId = 'bk_' + Math.floor(Math.random() * 90000 + 10000);
+            const date = new Date().toLocaleString();
+            
+            playSound('click');
+            appendConsole(`[${getTimestamp()} INFO]: Saving game chunks and compiling tar.gz archive...`);
+            updateUserActivity("Создает бэкап сервера");
+
+            setTimeout(() => {
+                list.push({ id: bId, date: date, size: '4.82 MB' });
+                state.serverBackups[state.activeServerId] = list;
+                showToast("Бэкап создан!", "Архив успешно сохранен на узле.", "success");
+                appendConsole(`[${getTimestamp()} INFO]: Created backup snapshot ${bId}.tar.gz`);
+                renderBackups();
+            }, 1200);
+        }
+
+        function renderBackups() {
+            const list = state.serverBackups[state.activeServerId] || [];
+            const container = document.getElementById('backups-list-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="py-12 text-center text-slate-500 border border-dashed border-slate-900 rounded-xl">
+                        <i data-lucide="archive" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
+                        <p class="text-xs">Резервных копий пока нет.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            list.forEach(b => {
+                const el = document.createElement('div');
+                el.className = "bg-slate-900/60 p-4 rounded-xl border border-slate-900 flex items-center justify-between font-mono text-xs";
+                el.innerHTML = `
+                    <div>
+                        <div class="text-white font-bold">${b.id}.tar.gz</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">Дата: ${b.date} | Размер: ${b.size}</div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="restoreBackup('${b.id}')" class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded hover:bg-emerald-500/25 transition">Восстановить</button>
+                        <button onclick="deleteBackup('${b.id}')" class="bg-red-500/10 text-red-400 border border-red-500/20 px-3 py-1 rounded hover:bg-red-500/20 transition">Удалить</button>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function restoreBackup(id) {
+            showCustomConfirm("Вы уверены, что хотите откатить сервер к этой версии? Текущие файлы будут перезаписаны.", () => {
+                playSound('success');
+                appendConsole(`[${getTimestamp()} INFO]: Restoring world files from backup ${id}...`);
+                updateUserActivity(`Восстанавливает бэкап ${id}`);
+                setTimeout(() => {
+                    appendConsole(`[${getTimestamp()} INFO]: Restoration complete. Rebooting container.`);
+                    restartServer();
+                }, 1000);
+            });
+        }
+
+        function deleteBackup(id) {
+            playSound('beep');
+            let list = state.serverBackups[state.activeServerId] || [];
+            state.serverBackups[state.activeServerId] = list.filter(b => b.id !== id);
+            appendConsole(`[${getTimestamp()} INFO]: Backup file ${id}.tar.gz deleted.`);
+            renderBackups();
+        }
+
+        /* ================= STREAMING_CHUNK: Setup MySQL database generator... --> */
+        /* ================= БАЗЫ ДАННЫХ SQL ================= */
+        function createDatabase() {
+            playSound('click');
+            const placeholder = document.getElementById('no-database-placeholder');
+            const details = document.getElementById('database-details');
+            const btn = document.getElementById('btn-create-db');
+
+            btn.disabled = true;
+            appendConsole(`[${getTimestamp()} INFO]: Creating MySQL relational database schemas...`);
+            updateUserActivity("Создает SQL базу данных");
+
+            setTimeout(() => {
+                const srv = state.servers.find(s => s.id === state.activeServerId);
+                const dbName = `db_${srv.name}`;
+                state.serverDatabases[state.activeServerId] = dbName;
+
+                document.getElementById('db-user-val').innerText = dbName;
+                placeholder.classList.add('hidden');
+                details.classList.remove('hidden');
+                btn.classList.add('hidden');
+
+                appendConsole(`[${getTimestamp()} INFO]: Database ${dbName} successfully established at port 3306.`);
+                showToast("БД создана!", "Подключение MySQL активно.", "success");
+            }, 1000);
+        }
+
+        function recreateDbPassword() {
+            playSound('success');
+            showToast("Сброс пароля", "Новый секретный хэш сгенерирован.", "success");
+            appendConsole(`[${getTimestamp()} INFO]: MySQL privileges security updated. Password changed.`);
+        }
+
+        /* ================= ПАРАМЕТРЫ ЗАПУСКА ================= */
+        function saveStartupSettings() {
+            playSound('success');
+            const software = document.getElementById('startup-software').value;
+            const version = document.getElementById('startup-version').value;
+            const java = document.getElementById('startup-java').value;
+
+            appendConsole(`[${getTimestamp()} INFO]: Saving container flags: Core: ${software.toUpperCase()}, Version: ${version}, Java: ${java.toUpperCase()}`);
+            showToast("Параметры сохранены!", "Изменения вступят в силу при перезапуске.", "success");
+            updateUserActivity(`Изменил ядро запуска на ${software} (${version})`);
+        }
+
+        /* ================= STREAMING_CHUNK: Configuring Cloud Tabs Switcher... --> */
+        /* ================= ПЕРЕКЛЮЧЕНИЕ ТАБОВ ПАНЕЛИ ================= */
+        function switchTab(tabId) {
+            playSound('click');
+            const tabs = ['console', 'files', 'translator', 'players', 'plugins', 'backups', 'databases', 'startup', 'sftp'];
+            
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (btn) btn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-900/50 hover:text-slate-200 font-semibold text-xs transition";
+                
+                const block = document.getElementById(`content-${t}`);
+                if (block) block.classList.add('hidden');
+            });
+
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) activeBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-900 text-emerald-400 font-bold text-xs transition border border-slate-800 shadow-sm";
+            
+            const activeBlock = document.getElementById(`content-${tabId}`);
+            if (activeBlock) activeBlock.classList.remove('hidden');
+
+            if (tabId === 'players') {
+                renderPlayersTab();
+            } else if (tabId === 'backups') {
+                renderBackups();
+            } else if (tabId === 'plugins') {
+                renderPluginsUI();
+            } else if (tabId === 'databases') {
+                const db = state.serverDatabases[state.activeServerId];
+                const placeholder = document.getElementById('no-database-placeholder');
+                const details = document.getElementById('database-details');
+                const btn = document.getElementById('btn-create-db');
+
+                if (db) {
+                    placeholder.classList.add('hidden');
+                    details.classList.remove('hidden');
+                    btn.classList.add('hidden');
+                } else {
+                    placeholder.classList.remove('hidden');
+                    details.classList.add('hidden');
+                    btn.classList.remove('hidden');
+                    btn.disabled = false;
+                }
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Handling active plugin lists... --> */
+        /* ================= УПРАВЛЕНИЕ ПЛАГИНАМИ ================= */
+        function renderPluginsUI() {
+            const installed = state.installedPlugins[state.activeServerId] || [];
+            const buttons = document.querySelectorAll('#content-plugins button');
+            
+            buttons.forEach(btn => {
+                const name = btn.closest('div').querySelector('span').innerText.trim();
+                const isInstalled = installed.includes(name);
+
+                if (isInstalled) {
+                    btn.innerText = 'Удалить';
+                    btn.className = "bg-red-500/10 hover:bg-red-500 hover:text-white text-red-400 border border-red-500/20 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150";
+                } else {
+                    btn.innerText = 'Установить';
+                    btn.className = "bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs py-1.5 px-3 rounded-lg transition duration-150";
+                }
+            });
+        }
+
+        function togglePlugin(name, btn) {
+            let installed = state.installedPlugins[state.activeServerId] || [];
+            const hasIt = installed.includes(name);
+            playSound('click');
+
+            if (hasIt) {
+                state.installedPlugins[state.activeServerId] = installed.filter(p => p !== name);
+                showToast("Плагин удален", `${name}.jar удален из директории /plugins/`, "info");
+                appendConsole(`[${getTimestamp()} INFO]: Uninstalling plugin ${name}.jar...`);
+                renderPluginsUI();
+            } else {
+                btn.disabled = true;
+                btn.innerHTML = `
+                    <svg class="animate-spin h-3.5 w-3.5 text-slate-950 inline-block" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                `;
+                updateUserActivity(`Скачивает плагин ${name}`);
+
+                setTimeout(() => {
+                    state.installedPlugins[state.activeServerId].push(name);
+                    showToast("Установлено!", `Плагин ${name} успешно развернут.`, "success");
+                    appendConsole(`[${getTimestamp()} INFO]: Downloading builds for ${name} ...`);
+                    appendConsole(`[${getTimestamp()} INFO]: [${name}] Enabling integration...`);
+                    updateUserActivity(`Установил плагин ${name}`);
+                    btn.disabled = false;
+                    renderPluginsUI();
+                }, 1000);
+            }
+        }
+
+        /* ================= STREAMING_CHUNK: Connecting Gemini AI backend to customer support chat... --> */
+        /* ================= ТЕХПОДДЕРЖКА GEMINI AI ================= */
+        function initSupportChat() {
+            const container = document.getElementById('support-chat-messages');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const activeAcc = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+            if (activeAcc && activeAcc.chatHistory) {
+                activeAcc.chatHistory.forEach(msg => {
+                    appendChatMessage(msg.sender, msg.text, msg.time);
+                });
+            }
+            scrollSupportChat();
+        }
+
+        function appendChatMessage(sender, text, time) {
+            const container = document.getElementById('support-chat-messages');
+            if (!container) return;
+
+            const row = document.createElement('div');
+            
+            if (sender === 'support') {
+                row.className = "flex items-start gap-3 text-left max-w-[85%]";
+                row.innerHTML = `
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-500 p-0.5 flex items-center justify-center relative overflow-hidden shadow-md">
+                        <div class="absolute inset-0.5 bg-slate-950 rounded-[10px] flex items-center justify-center">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-450"></i>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-850 p-3 rounded-2xl rounded-tl-none">
+                        <span class="font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 block mb-1">Gemini Support (ИИ)</span>
+                        <p class="text-slate-200 whitespace-pre-wrap leading-relaxed">${text}</p>
+                        <span class="text-[9px] text-slate-500 block mt-2 text-right">${time}</span>
+                    </div>
+                `;
+            } else {
+                row.className = "flex items-start justify-end gap-3 text-right ml-auto max-w-[85%]";
+                row.innerHTML = `
+                    <div class="bg-emerald-950/20 border border-emerald-500/10 p-3 rounded-2xl rounded-tr-none text-left">
+                        <span class="font-bold text-slate-300 block mb-1">${sender}</span>
+                        <p class="text-slate-200 whitespace-pre-wrap leading-relaxed">${text}</p>
+                        <span class="text-[9px] text-slate-500 block mt-2 text-right">${time}</span>
+                    </div>
+                `;
+            }
+
+            container.appendChild(row);
+            lucide.createIcons();
+            scrollSupportChat();
+        }
+
+        function scrollSupportChat() {
+            const container = document.getElementById('support-chat-messages');
+            if (container) container.scrollTop = container.scrollHeight;
+        }
+
+        async function sendSupportMessage(event) {
+            event.preventDefault();
+            const input = document.getElementById('support-chat-input');
+            const messageText = input.value.trim();
+            if (!messageText) return;
+
+            playSound('click');
+            const time = getSimpleTime();
+            
+            appendChatMessage(state.currentUser.username, messageText, time);
+            input.value = '';
+
+            const activeAcc = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+            if (activeAcc) {
+                activeAcc.chatHistory.push({ sender: state.currentUser.username, text: messageText, time: time });
+            }
+
+            if (state.currentUser.username.toLowerCase() !== 'newfalse') {
+                renderAdminSpyChat();
+            }
+
+            const container = document.getElementById('support-chat-messages');
+            const typingIndicator = document.createElement('div');
+            typingIndicator.id = 'support-typing-indicator';
+            typingIndicator.className = "flex items-start gap-3 text-left max-w-[85%]";
+            typingIndicator.innerHTML = `
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 p-0.5 flex items-center justify-center relative overflow-hidden shadow-md">
+                    <div class="absolute inset-0.5 bg-slate-950 rounded-[10px] flex items-center justify-center">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-850 p-3 rounded-2xl rounded-tl-none flex items-center gap-1">
+                    <span class="text-xs text-slate-500 italic">Gemini анализирует логи</span>
+                    <span class="animate-pulse">.</span><span class="animate-pulse delay-75">.</span><span class="animate-pulse delay-150">.</span>
+                </div>
+            `;
+            container.appendChild(typingIndicator);
+            lucide.createIcons();
+            scrollSupportChat();
+
+            try {
+                const response = await getSupportResponseFromGemini(messageText);
+                
+                const indicator = document.getElementById('support-typing-indicator');
+                if (indicator) indicator.remove();
+
+                appendChatMessage('support', response, getSimpleTime());
+                if (activeAcc) {
+                    activeAcc.chatHistory.push({ sender: 'support', text: response, time: getSimpleTime() });
+                }
+                
+                renderAdminSpyChat();
+
+            } catch (err) {
+                console.error("Gemini Support Call Error: ", err);
+                const indicator = document.getElementById('support-typing-indicator');
+                if (indicator) indicator.remove();
+
+                const fallbackAnswers = [
+                    "Я получил ваш сигнал. Как интеллектуальный ИИ-ассистент Gemini, я рекомендую проверить версии Java-контейнера в настройках запуска или перезагрузить ваш инстанс. 🌳",
+                    "Анализирую конфигурацию... Похоже на конфликт версий или нехватку ОЗУ. Попробуйте очистить чанки спавна или включить симуляцию.",
+                    "Я на связи! Как большая языковая модель от Google, я могу помочь переписать ваши YAML конфиги. Скопируйте нужный кусок в раздел «ИИ-Переводчик»!"
+                ];
+                const fallbackText = fallbackAnswers[Math.floor(Math.random() * fallbackAnswers.length)];
+                
+                setTimeout(() => {
+                    appendChatMessage('support', fallbackText, getSimpleTime());
+                    if (activeAcc) {
+                        activeAcc.chatHistory.push({ sender: 'support', text: fallbackText, time: getSimpleTime() });
+                    }
+                    renderAdminSpyChat();
+                }, 1500);
+            }
+        }
+
+        async function getSupportResponseFromGemini(userQuery) {
+            const serversDetails = state.servers.map(s => `Имя: ${s.name}, IP: ${s.ip}, Тариф: ${s.specs.name} (${srvSpecsToString(s.specs)}), Статус: ${s.status}`).join('\n');
+            
+            const systemPrompt = `Ты — Gemini, большая языковая модель, разработанная Google. Сейчас ты работаешь в качестве интеллектуального ИИ-ассистента и официальной техподдержки на продвинутом хостинге Minecraft под названием LandHost.
+Ты открыто заявляешь, что ты ИИ, созданный Google, и гордишься своими возможностями!
+Общайся вежливо, высокотехнологично, профессионально, но с теплотой и легким геймерским энтузиазмом.
+Ты прекрасно разбираешься в Minecraft, администрировании, ядрах Paper, Spigot, Forge, оптимизации лагов, написании YAML конфигов и синтаксисе плагинов (EssentialsX, LuckPerms, WorldEdit).
+Упоминай, что на LandHost есть ИИ-Переводчик, в котором ты также помогаешь переводить YAML файлы и MOTD, сохраняя цвета параграфа (§a, §b).
+Если пользователь жалуется на цену или просит скидку, напомни ему про промокод "LAND" на скидку 60%.
+
+Информация о пользователе:
+- Никнейм: ${state.currentUser.username}
+- Его инстансы серверов на хостинге:
+${serversDetails || 'Серверов нет'}
+
+Пиши развернутые, полезные и структурированные ответы.`;
+
+            const activeAcc = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+            const formattedHistory = [];
+            
+            if (activeAcc && activeAcc.chatHistory) {
+                const recent = activeAcc.chatHistory.slice(-8);
+                recent.forEach(msg => {
+                    const role = msg.sender === 'support' ? 'model' : 'user';
+                    formattedHistory.push({
+                        role: role,
+                        parts: [{ text: msg.text }]
+                    });
+                });
+            } else {
+                formattedHistory.push({
+                    role: 'user',
+                    parts: [{ text: userQuery }]
+                });
+            }
+
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: formattedHistory,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) {
+                return text.trim();
+            } else {
+                throw new Error("No response content");
+            }
+        }
+
+        function srvSpecsToString(specs) {
+            return `CPU: ${specs.cpu}, RAM: ${specs.ram}, DISK: ${specs.disk}`;
+        }
+
+        function getSimpleTime() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        /* ================= STREAMING_CHUNK: Setup admin spying panels... --> */
+        /* ================= ПАНЕЛЬ АДМИНИСТРАТОРА (ШПИОНАЖ & ТРОЛЛИНГ) ================= */
+        function renderAdminUsers() {
+            const listContainer = document.getElementById('admin-users-list');
+            if (!listContainer) return;
+            listContainer.innerHTML = '';
+
+            state.accounts.forEach(acc => {
+                if (acc.username.toLowerCase() === 'newfalse') return;
+
+                const isTarget = acc.username === state.selectedSpyTarget;
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between ${isTarget ? 'bg-purple-950/30 border-purple-500' : 'bg-slate-900 border-slate-850 hover:border-slate-800'}`;
+                card.onclick = () => selectSpyTarget(acc.username);
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="user" class="w-4 h-4 text-purple-400"></i>
+                            <span class="font-bold text-xs text-white font-mono">${acc.username}</span>
+                        </div>
+                        <span class="text-[8px] bg-slate-950 border border-slate-850 py-0.5 px-2 rounded text-slate-500 font-mono">${acc.tariff}</span>
+                    </div>
+                    <div class="mt-3 flex items-center justify-between text-[10px]">
+                        <span class="text-slate-500 font-mono">Действие: <span class="text-emerald-400 font-bold">${acc.activity}</span></span>
+                        <span class="text-slate-400 font-semibold font-mono">Серверов: ${acc.serversCount}</span>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function selectSpyTarget(username) {
+            playSound('click');
+            state.selectedSpyTarget = username;
+            
+            const acc = state.accounts.find(a => a.username === username);
+            if (!acc) return;
+
+            document.getElementById('spy-target-name').innerText = acc.username;
+            document.getElementById('spy-target-activity').innerText = acc.activity;
+            document.getElementById('spy-target-tariff').innerText = `Серверов: ${acc.serversCount} (Тариф: ${acc.tariff})`;
+
+            renderAdminUsers();
+            renderAdminSpyChat();
+        }
+
+        function renderAdminSpyChat() {
+            const spyChatBox = document.getElementById('admin-spy-chat-box');
+            if (!spyChatBox) return;
+            spyChatBox.innerHTML = '';
+
+            const acc = state.accounts.find(a => a.username === state.selectedSpyTarget);
+            if (!acc) {
+                spyChatBox.innerHTML = `<div class="text-slate-500 italic text-center py-12">Выберите пользователя для шпионажа за его чатом поддержки</div>`;
+                return;
+            }
+
+            if (!acc.chatHistory || acc.chatHistory.length === 0) {
+                spyChatBox.innerHTML = `<div class="text-slate-500 italic text-center py-12">У пользователя еще нет диалога с техподдержкой</div>`;
+                return;
+            }
+
+            acc.chatHistory.forEach(msg => {
+                const el = document.createElement('div');
+                el.className = "p-2.5 rounded-lg border text-left font-mono";
+                
+                if (msg.sender === 'support') {
+                    el.className += " bg-slate-900 border-emerald-950 text-slate-300";
+                    el.innerHTML = `<span class="text-emerald-400 font-bold">[GEMINI SUPPORT] (${msg.time}):</span> <p class="mt-1 whitespace-pre-wrap">${msg.text}</p>`;
+                } else {
+                    el.className += " bg-purple-950/20 border-purple-900/30 text-slate-300";
+                    el.innerHTML = `<span class="text-purple-400 font-bold">[${msg.sender.toUpperCase()}] (${msg.time}):</span> <p class="mt-1 whitespace-pre-wrap">${msg.text}</p>`;
+                }
+                spyChatBox.appendChild(el);
+            });
+            spyChatBox.scrollTop = spyChatBox.scrollHeight;
+        }
+
+        function interceptChat(event) {
+            event.preventDefault();
+            const input = document.getElementById('admin-spy-input');
+            const txt = input.value.trim();
+            if (!txt) return;
+
+            playSound('success');
+            const time = getSimpleTime();
+            
+            const acc = state.accounts.find(a => a.username === state.selectedSpyTarget);
+            if (acc) {
+                acc.chatHistory.push({ sender: 'support', text: txt, time: time });
+                
+                if (state.currentUser.username.toLowerCase() === acc.username.toLowerCase()) {
+                    initSupportChat();
+                }
+            }
+
+            input.value = '';
+            renderAdminSpyChat();
+            showToast("Перехвачено!", `Сообщение отправлено пользователю ${state.selectedSpyTarget} от лица Gemini!`, "success");
+        }
+
+        /* ================= STREAMING_CHUNK: Starting global background activities simulation... --> */
+        /* ================= СИМУЛЯТОР АКТИВНОСТИ ДРУГИХ ПОЛЬЗОВАТЕЛЕЙ ================= */
+        function startGlobalUserActivitySim() {
+            const activities = [
+                "Запустил сервер",
+                "Устанавливает плагин EssentialsX",
+                "Редактирует server.properties",
+                "Управляет сервером",
+                "Создает резервную копию",
+                "Перезагрузил сервер",
+                "Установил плагин Vault",
+                "Пишет в техподдержку",
+                "Просматривает тарифы"
+            ];
+
+            state.currentActivityInterval = setInterval(() => {
+                const candidateAccs = state.accounts.filter(a => {
+                    if (a.username.toLowerCase() === 'newfalse') return false;
+                    if (state.currentUser && a.username.toLowerCase() === state.currentUser.username.toLowerCase()) return false;
+                    return true;
+                });
+
+                if (candidateAccs.length > 0) {
+                    const randomAcc = candidateAccs[Math.floor(Math.random() * candidateAccs.length)];
+                    randomAcc.activity = activities[Math.floor(Math.random() * activities.length)];
+                    
+                    const adminView = document.getElementById('admin-section');
+                    if (adminView && !adminView.classList.contains('hidden')) {
+                        renderAdminUsers();
+                        if (randomAcc.username === state.selectedSpyTarget) {
+                            document.getElementById('spy-target-activity').innerText = randomAcc.activity;
+                        }
+                    }
+                }
+            }, 5000);
+        }
+
+        function updateUserActivity(activityText) {
+            if (!state.currentUser) return;
+            const myAcc = state.accounts.find(a => a.username.toLowerCase() === state.currentUser.username.toLowerCase());
+            if (myAcc) {
+                myAcc.activity = activityText;
+            }
+        }
+    </script>
+</body>
+</html>
